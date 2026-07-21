@@ -28,6 +28,18 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Optional
 
+# Prevent the classic "__main__ vs <module-name> double-load" trap. When PAL is
+# launched as `python server.py`, this file is registered in sys.modules under
+# the key "__main__". Production code paths in tools/version.py, tools/simple/
+# base.py and utils/conversation_memory.py later do `import server` lazily;
+# without this alias Python would not find "server" in sys.modules and would
+# execute server.py top-level a second time under that name, doubling every
+# module-level side effect (provider configuration, atexit handlers, log
+# handlers attached to the "mcp_activity" logger). Aliasing __main__ → server
+# turns the second import into a cache hit. Idempotent, no-op when launched
+# via the console script (where __name__ already is "server").
+sys.modules.setdefault("server", sys.modules[__name__])
+
 from mcp.server import Server  # noqa: E402
 from mcp.server.models import InitializationOptions  # noqa: E402
 from mcp.server.stdio import stdio_server  # noqa: E402
@@ -780,7 +792,20 @@ async def handle_call_tool(name: str, arguments: dict[str, Any]) -> list[TextCon
     # Route to AI-powered tools that require Gemini API calls
     if name in TOOLS:
         logger.info(f"Executing tool '{name}' with {len(arguments)} parameter(s)")
-        tool = TOOLS[name]
+        # 2026-07-10 — cross-session isolation. The TOOLS registry holds ONE
+        # instance per tool for the process lifetime (built once at import).
+        # Workflow tools accumulate per-call mutable state on ``self``
+        # (work_history / consolidated_findings), so serving the SAME instance
+        # to every request let one client window's state bleed into another
+        # window's expert-analysis prompt — a review answered about a different
+        # project's code. Construct a FRESH instance per execution so no mutable
+        # state is ever shared between requests. The registry instances remain
+        # the source for listing / schema / metadata (which read class-level
+        # info only). Continuation resume is unaffected: a fresh instance
+        # rebuilds its work_history from thread memory on continuation_id
+        # (see BaseWorkflowMixin.execute_workflow). __init__ is cheap for every
+        # tool (it only caches name/description/temperature).
+        tool = type(TOOLS[name])()
 
         # EARLY MODEL RESOLUTION AT MCP BOUNDARY
         # Resolve model before passing to tool - this ensures consistent model handling

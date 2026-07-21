@@ -20,6 +20,7 @@ Features:
 - Comprehensive type annotations for IDE support
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -36,6 +37,106 @@ from ..shared.base_models import ConsolidatedFindings
 from ..shared.exceptions import ToolExecutionError
 
 logger = logging.getLogger(__name__)
+
+
+# Per-call deadline for expert analysis. With provider read_timeout=180s and
+# retry_delays [1,3,5,8], a single _attempt cycle bounds at ~720s — over the
+# MCP transport client deadline (~300s default; some clients allow more).
+# Without this ceiling a stuck provider call leaks an asyncio.to_thread worker
+# until httpx finally gives up. 600s leaves room for legitimate deep-reasoning
+# models (gpt-5.2-pro can take 5+ min) while still preventing unbounded hangs.
+# Override with EXPERT_ANALYSIS_TIMEOUT (seconds); set 0/negative to disable.
+_DEFAULT_EXPERT_ANALYSIS_TIMEOUT = 600.0
+
+# Timeout override (expert-gate hardening) — direct-path default deadline.
+# Used when no explicit ``expert_timeout_s`` argument is supplied and the
+# EXPERT_ANALYSIS_TIMEOUT env var is unset. 270s sits under the typical
+# ~300s MCP transport client deadline so a slow expert returns a
+# structured ``analysis_timeout`` instead of being hard-aborted by the
+# transport. The orchestrator's async-queue caller passes
+# ``expert_timeout_s=570`` per ReviewSpec to opt into the long ceiling
+# (still < _DEFAULT_EXPERT_ANALYSIS_TIMEOUT=600 async clamp).
+_DIRECT_EXPERT_ANALYSIS_TIMEOUT = 270.0
+
+
+def _get_expert_analysis_timeout(explicit: int | None = None) -> float:
+    """Resolve the expert-analysis deadline (seconds).
+
+    Precedence (highest first):
+      1. ``explicit`` argument (Timeout override per-call override via
+         WorkflowRequest.expert_timeout_s, clamped to the 600s async
+         ceiling so a runaway caller cannot exceed the upper bound).
+      2. ``EXPERT_ANALYSIS_TIMEOUT`` env (legacy operator-wide override).
+      3. ``_DIRECT_EXPERT_ANALYSIS_TIMEOUT`` (270s — direct-path default).
+
+    Returns ``0.0`` only when the env var is explicitly set to ``0`` or
+    negative — disables the deadline entirely (caller blocks until the
+    provider returns naturally).
+    """
+    # Timeout override — explicit per-call override takes precedence. Clamp to the
+    # 600s ceiling so a misbehaving caller cannot bypass the upper bound.
+    if explicit is not None:
+        try:
+            value = float(explicit)
+        except (TypeError, ValueError):
+            value = 0.0
+        if value > 0:
+            return min(value, _DEFAULT_EXPERT_ANALYSIS_TIMEOUT)
+
+    raw = os.environ.get("EXPERT_ANALYSIS_TIMEOUT")
+    if raw is None:
+        return _DIRECT_EXPERT_ANALYSIS_TIMEOUT
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning(
+            "Invalid EXPERT_ANALYSIS_TIMEOUT=%r — falling back to %.1fs",
+            raw,
+            _DIRECT_EXPERT_ANALYSIS_TIMEOUT,
+        )
+        return _DIRECT_EXPERT_ANALYSIS_TIMEOUT
+    return value if value > 0 else 0.0
+
+
+def _normalize_expert_usage(model_response) -> dict[str, int]:
+    """Usage tracking (expert-gate hardening) — extract token counts from a
+    provider response into a stable {input_tokens, output_tokens,
+    total_tokens} dict.
+
+    Defensive: providers vary on whether ``.usage`` is present, an object,
+    a dict, or None. Missing attributes coerce to 0 so the gate can always
+    emit a numeric ``tokens_used`` (sentinel for hollow detection in
+    consumers).
+
+    Returns ``{}`` when no usable usage data is available — that empty dict
+    is itself the "no token info" signal and causes
+    ``_extract_gate_verdict`` to surface ``tokens_used=0``.
+    """
+    usage = getattr(model_response, "usage", None)
+    if usage is None:
+        return {}
+
+    def _read(name: str) -> int:
+        # Object-attribute first, then dict-key — providers split on this.
+        val = getattr(usage, name, None)
+        if val is None and isinstance(usage, dict):
+            val = usage.get(name)
+        try:
+            return int(val) if val is not None else 0
+        except (TypeError, ValueError):
+            return 0
+
+    inp = _read("input_tokens")
+    out = _read("output_tokens")
+    total = _read("total_tokens")
+    # Many providers omit total but supply input + output; backfill.
+    if total == 0 and (inp or out):
+        total = inp + out
+    return {
+        "input_tokens": inp,
+        "output_tokens": out,
+        "total_tokens": total,
+    }
 
 
 class BaseWorkflowMixin(ABC):
@@ -617,6 +718,18 @@ class BaseWorkflowMixin(ABC):
             # Store arguments for access by helper methods
             self._current_arguments = arguments
 
+            # 2026-06-15 (PAL review HIGH+MEDIUM) — clear per-run expert state at
+            # the start of every workflow call so a PRIOR request's
+            # ``expert_analysis`` / token usage cannot leak into this run's gate
+            # verdict (stale raw_analysis → false HALT/DISPUTE) or defeat the
+            # Usage tracking ``tokens_used>0 ⇒ real expert call`` sentinel. The
+            # multi-step state of the CURRENT workflow is restored from
+            # continuation memory (work_history below), not these attributes,
+            # so resetting them per call is safe; the expert path re-sets both
+            # during this call's completion before the gate parses them.
+            self.expert_analysis = None
+            self._expert_usage = {}
+
             # Validate request using tool-specific model
             request = self.get_workflow_request_model()(**arguments)
 
@@ -693,6 +806,27 @@ class BaseWorkflowMixin(ABC):
             if request.step_number > request.total_steps:
                 request.total_steps = request.step_number
 
+            # 2026-07-10 — cross-session contamination. These tool objects are
+            # process-wide singletons (server.py builds TOOLS once and hands the
+            # same instance to every request), so ``work_history`` and
+            # ``consolidated_findings`` are shared by every MCP client of this
+            # process. The ONLY legitimate source of prior workflow state is a
+            # resumed thread, restored from ``continuation_id`` above. A call
+            # that carries no ``continuation_id`` has no conversation to inherit
+            # from, so any residue in the accumulators belongs to a PREVIOUS,
+            # UNRELATED call. Left unreset, that residue is appended to below and
+            # then fed verbatim into the expert-analysis prompt (which is built
+            # from ``self.consolidated_findings``, not from the request) — leaking
+            # one caller's prompt text into another caller's model request and
+            # returning an answer about the foreign content. In production, one review request was answered using
+            # content from an unrelated session.
+            # Reproduced with two strictly sequential calls — no concurrency
+            # required, which is why serialising the workflow did not fix it.
+            if not continuation_id:
+                self.work_history = []
+                self.consolidated_findings = ConsolidatedFindings()
+                self.initial_request = None
+
             # Create thread for first step
             if not continuation_id and request.step_number == 1:
                 clean_args = {k: v for k, v in arguments.items() if k not in ["_model_context", "_resolved_model_name"]}
@@ -710,6 +844,29 @@ class BaseWorkflowMixin(ABC):
             # Update consolidated findings
             self._update_consolidated_findings(step_data)
 
+            # Cross-session contamination tripwire (2026-07-10). Deterministic,
+            # no model cooperation. A brand-new workflow (no continuation_id,
+            # first step) cannot legitimately carry more than the single step
+            # just recorded. If it does, a previous unrelated call's state
+            # leaked into this shared tool instance — fail closed BEFORE that
+            # residue reaches the expert-analysis prompt (which is assembled
+            # from self.consolidated_findings, not from the request). This is
+            # the belt behind the per-request instance (server.py) and the
+            # accumulator reset above: it converts a silent wrong-verdict into
+            # a loud, safe error even if BOTH of those regress. Scoped to the
+            # unambiguous fresh-call case so backtracking / continuation
+            # workflows (where history legitimately exceeds one step) never
+            # trip it. The surrounding except re-raises as ToolExecutionError.
+            if not request.continuation_id and request.step_number == 1 and len(self.work_history) != 1:
+                raise ValueError(
+                    f"WORKFLOW_STATE_CONTAMINATION: a fresh {self.get_name()} "
+                    f"call (no continuation_id, step 1) carries "
+                    f"{len(self.work_history)} history entries; expected exactly "
+                    "1. Prior-session state leaked into this shared tool "
+                    "instance — refusing to build an expert prompt from foreign "
+                    "content."
+                )
+
             # Handle file context appropriately based on workflow phase
             self._handle_workflow_file_context(request, arguments)
 
@@ -725,6 +882,11 @@ class BaseWorkflowMixin(ABC):
 
             # Allow tools to customize the final response
             response_data = self.customize_workflow_response(response_data, request)
+
+            # Extract gate verdict when gate_mode is enabled and workflow is complete
+            if getattr(request, "gate_mode", False) and not request.next_step_required:
+                gate_data = self._extract_gate_verdict()
+                response_data.update(gate_data)
 
             # Add metadata (provider_used and model_used) to workflow response
             self._add_workflow_metadata(response_data, arguments)
@@ -1132,6 +1294,501 @@ class BaseWorkflowMixin(ABC):
             model_metadata=workflow_state,  # Persist the state
         )
 
+    # Caller-side expert-analysis parser.
+    #
+    # Severity tokens recognised by ``_parse_raw_analysis_findings``. The
+    # outer key is the emoji-prefixed Markdown form PAL's models typically
+    # emit (per the system prompt). The plain bracketed form
+    # (``[CRITICAL]`` etc.) is a defensive fallback — some models drop the
+    # emoji under low-temperature decoding. Search is case-insensitive.
+    # GATE_PARSE_EMPTY fail-closed handling:
+    # format contract appended to the expert prompt whenever gate_mode=True.
+    # Non-codereview gate tools (thinkdeep etc.) had NO format agreement with
+    # ``_parse_raw_analysis_findings`` — a substantive expert analysis parsed
+    # to zero findings and the verdict fell through to PASS (fail-open).
+    # The contract keeps expert output parseable (severity markers) or
+    # explicitly clean (``_GATE_CLEAN_TOKEN``). English on purpose — the
+    # markers are locale-independent and LOCALE=ru sessions must still emit
+    # them verbatim.
+    GATE_MODE_FORMAT_CONTRACT = (
+        "\n\nMANDATORY OUTPUT FORMAT (CV gate mode):\n"
+        "- The VERY FIRST line of your response MUST be exactly one of:\n"
+        "    GATE_VERDICT: CLEAN   (you found no NEW open defect)\n"
+        "    GATE_VERDICT: ISSUES  (you found at least one NEW open defect)\n"
+        "  Emit that line verbatim in English even when the rest of your "
+        "analysis is in another language — it is a machine token, not prose. "
+        "Committing to the verdict on line one is REQUIRED: a substantive "
+        "analysis that omits it cannot be adjudicated and fails the gate "
+        "closed (verified GATE_PARSE_EMPTY loop, 2026-07-05).\n"
+        "- After that line, report ONLY defects that remain OPEN after your "
+        "review, each as a bullet that starts with exactly one of the markers "
+        "[CRITICAL], [HIGH], [MEDIUM], [LOW] followed by a one-line description.\n"
+        "- Do NOT re-list findings that the submission under review already "
+        "reports as Fixed, Resolved, or Escalated-with-decision — those are "
+        "dispositions of past findings, not new defects. Echoing them back "
+        "re-blocks work that is already done.\n"
+        "- CLEAN and ISSUES are mutually exclusive: emit a [SEVERITY] bullet "
+        "ONLY under GATE_VERDICT: ISSUES; under GATE_VERDICT: CLEAN emit no "
+        "bullet at all."
+    )
+    # Explicit clean-verdict token (see GATE_MODE_FORMAT_CONTRACT) plus
+    # legacy prose phrasings accepted during the contract transition.
+    # Case-insensitive membership checks; each phrase is itself a negated
+    # statement, so no negation-walk is needed here.
+    _GATE_CLEAN_TOKEN = "GATE_VERDICT: CLEAN"
+    _GATE_CLEAN_PHRASES = (
+        "no issues found",
+        "no findings",
+        "no blocking findings",
+        "0 findings",
+    )
+    # Minimum stripped raw_analysis length that counts as "substantive" for
+    # the GATE_PARSE_EMPTY fail-closed branch. Short acknowledgements and
+    # error stubs stay below it; a real expert analysis is far above it.
+    _GATE_PARSE_MIN_CHARS = 400
+
+    _RAW_ANALYSIS_SEVERITY_TOKENS = (
+        ("[\U0001f534 CRITICAL]", "critical"),  # red circle, bracketed
+        ("[\U0001f7e0 HIGH]", "high"),  # orange circle, bracketed
+        ("[\U0001f7e1 MEDIUM]", "medium"),  # yellow circle, bracketed
+        ("[\U0001f7e2 LOW]", "low"),  # green circle, bracketed
+        # No-bracket marker support (2026-06-15): no-bracket emoji form. The codereview
+        # system prompt's SEVERITY DEFINITIONS present severities as
+        # ``\U0001f534 CRITICAL:`` (emoji + word, NO brackets), so an expert
+        # following the definition style emits this form. Without these
+        # tokens the parser returned [] on real findings, the T3.6 alarm
+        # fired, and the gate hollow-PASSed (verified live 2026-06-15).
+        ("\U0001f534 CRITICAL", "critical"),
+        ("\U0001f7e0 HIGH", "high"),
+        ("\U0001f7e1 MEDIUM", "medium"),
+        ("\U0001f7e2 LOW", "low"),
+        ("[CRITICAL]", "critical"),  # emoji-less fallback
+        ("[HIGH]", "high"),
+        ("[MEDIUM]", "medium"),
+        ("[LOW]", "low"),
+    )
+
+    @classmethod
+    def _parse_raw_analysis_findings(cls, raw_text: str) -> list[dict]:
+        """Gate parser — extract severity-tagged bullets from PAL raw_analysis.
+
+        Tokenises emoji-prefixed and plain-bracketed severity markers (per
+        ``_RAW_ANALYSIS_SEVERITY_TOKENS``) and returns one ``{severity,
+        description}`` dict per occurrence. The description is the text
+        between the marker and the next severity marker or end-of-string,
+        stripped of leading/trailing whitespace.
+
+        Returns ``[]`` when no severity markers are present. Case-insensitive
+        match — the raw_analysis text may have mixed case from different
+        decoding paths.
+
+        Plan: PLAN-hollow-gate-blockers.md §Gate parser (cross-product fix).
+        """
+        if not raw_text:
+            return []
+        # Build a list of (position, severity_label, marker_length) by
+        # scanning case-insensitively for each known token. Sort by position
+        # so we can slice description text between markers.
+        upper = raw_text.upper()
+        hits: list[tuple[int, str, int]] = []
+        for marker, severity in cls._RAW_ANALYSIS_SEVERITY_TOKENS:
+            search_from = 0
+            marker_upper = marker.upper()
+            while True:
+                idx = upper.find(marker_upper, search_from)
+                if idx == -1:
+                    break
+                hits.append((idx, severity, len(marker)))
+                search_from = idx + len(marker)
+        if not hits:
+            return []
+        # Dedup overlapping markers (2026-06-15): the no-bracket emoji token
+        # ``\U0001f534 CRITICAL`` is a substring of the bracketed
+        # ``[\U0001f534 CRITICAL]``, so a single bracketed bullet would match
+        # BOTH and be double-counted. Sort by (position asc, longer marker
+        # first) and greedily accept non-overlapping hits — the longer
+        # bracketed marker claims the span, the inner no-bracket hit is
+        # dropped. A bare no-bracket bullet (no surrounding brackets) has no
+        # competing longer hit and is kept.
+        hits.sort(key=lambda h: (h[0], -h[2]))
+        deduped: list[tuple[int, str, int]] = []
+        last_end = -1
+        for pos, severity, marker_len in hits:
+            if pos < last_end:
+                continue
+            deduped.append((pos, severity, marker_len))
+            last_end = pos + marker_len
+        hits = deduped
+        findings: list[dict] = []
+        for i, (pos, severity, marker_len) in enumerate(hits):
+            end_pos = hits[i + 1][0] if i + 1 < len(hits) else len(raw_text)
+            description = raw_text[pos + marker_len : end_pos].strip()
+            findings.append({"severity": severity, "description": description})
+        return findings
+
+    # Negation words that, walking backward from a severity signal across
+    # connectives/severity terms, mark the mention as benign ("no critical",
+    # "no critical or high-severity issues"). String operations only (no
+    # regex per project Regex Discipline).
+    _SINGLE_NEGATIONS = frozenset({"no", "not", "zero", "none", "without", "absent"})
+    # Lead word of a two-word negation phrase, recognised as "<lead> of"
+    # ("free of critical", "lack of critical").
+    _PHRASE_NEGATION_LEADS = frozenset({"free", "lack"})
+    # Words skipped while walking backward from a signal toward a possible
+    # leading negation: ONLY coordinators + severity-vocabulary. This makes
+    # in-clause distributed negation work ("no critical or high-severity
+    # issues" negates BOTH — the noun "issues" sits AFTER the signal, never
+    # in the backward path) WITHOUT crossing into a different clause.
+    #
+    # General nouns (issue/bug/defect/problem/vulnerability/finding/error)
+    # are deliberately NOT skipped (sonnet review round 2, 2026-06-15):
+    # including them let the walk bridge a clause boundary —
+    # "no findings or errors, critical SQL injection" wrongly reached the
+    # leading "no" and re-hollowed a real finding. Stopping at any
+    # non-severity noun is the clause-boundary proxy, biased to the SAFE
+    # direction (a clean review with a noun mid-list yields an extra DISPUTE,
+    # never a hollow PASS).
+    _NEGATION_WALK_SKIP = frozenset(
+        {
+            "or",
+            "and",
+            "nor",
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "severity",
+            "severities",
+            "risk",
+            "risks",
+            "high-severity",
+            "high-risk",
+        }
+    )
+    # Punctuation stripped from adjacent words before the negation check.
+    _WORD_STRIP = ".,;:!?-()[]\"'"
+    # Blocking-severity signals for the T3.6 defensive alarm. "critical" is
+    # specific enough on its own (matched as a whole word — see the
+    # word-boundary guard so "critically"/"criticality" do NOT match); bare
+    # "high" is NOT (high-level, high quality, higher) so it is only counted
+    # in explicit severity phrasings.
+    _BLOCKING_SIGNALS = (
+        "critical",
+        "high severity",
+        "high-severity",
+        "high risk",
+        "high-risk",
+    )
+
+    @classmethod
+    def _negated_before(cls, lowered: str, idx: int) -> bool:
+        """True iff a negation scopes the severity signal at ``idx``.
+
+        Walks backward word-by-word from the signal, skipping coordinators
+        and severity terms (``_NEGATION_WALK_SKIP``) so a LEADING negation
+        over a coordinated list is honoured ("no critical or high-severity
+        issues" negates BOTH). The walk STOPS at the first real content word,
+        so an incidental negation earlier in the clause does NOT suppress a
+        real finding: "there is no doubt this is a critical bug" is NOT
+        negated (the word before "critical" is "a", a content word). This
+        closes the re-hollowing false-negative a fixed character window had.
+        """
+        prefix = lowered[:idx]
+        words = [w.strip(cls._WORD_STRIP) for w in prefix.split()]
+        words = [w for w in words if w]  # drop tokens that were pure punctuation
+        i = len(words) - 1
+        while i >= 0:
+            w = words[i]
+            if w in cls._SINGLE_NEGATIONS or w.endswith("n't"):
+                return True
+            if w == "of" and i >= 1 and words[i - 1] in cls._PHRASE_NEGATION_LEADS:
+                return True
+            if w in cls._NEGATION_WALK_SKIP:
+                i -= 1
+                continue
+            return False
+        return False
+
+    @classmethod
+    def _has_unnegated_blocking_signal(cls, raw_text: str) -> bool:
+        """True iff raw_text mentions a blocking severity in a non-negated
+        context.
+
+        Used by the T3.6 defensive alarm to decide whether an empty parser
+        result on severity-bearing prose should escalate the verdict. Two
+        guards keep it honest:
+          * word-boundary on the signal — the char after "critical" must be
+            non-alpha, so the adverb "critically" / noun "criticality" do
+            NOT trip a clean review into DISPUTE;
+          * word-adjacency negation (``_negated_immediately_before``) — only
+            an immediately-adjacent negation suppresses, so "no critical"
+            stays PASS while "there is no doubt this is a critical bug"
+            correctly escalates.
+        String operations only (no regex).
+        """
+        if not raw_text:
+            return False
+        lowered = raw_text.lower()
+        n = len(lowered)
+        for signal in cls._BLOCKING_SIGNALS:
+            start = 0
+            while True:
+                idx = lowered.find(signal, start)
+                if idx == -1:
+                    break
+                nxt = idx + len(signal)
+                after = lowered[nxt] if nxt < n else ""
+                before = lowered[idx - 1] if idx > 0 else ""
+                # Whole-word match only: reject "critically"/"uncritical".
+                if after.isalpha() or before.isalpha():
+                    start = nxt
+                    continue
+                if not cls._negated_before(lowered, idx):
+                    return True
+                start = nxt
+        return False
+
+    @classmethod
+    def _has_explicit_clean_signal(cls, raw_text: str) -> bool:
+        """True iff the expert explicitly declared the gate clean.
+
+        GATE_PARSE_EMPTY fix (2026-07-05): recognises the mandated
+        ``GATE_VERDICT: CLEAN`` line (see ``GATE_MODE_FORMAT_CONTRACT``)
+        plus a short list of legacy prose phrasings so pre-contract expert
+        output does not mass-DISPUTE during the transition. String
+        operations only (no regex).
+        """
+        if not raw_text:
+            return False
+        lowered = raw_text.lower()
+        if cls._GATE_CLEAN_TOKEN.lower() in lowered:
+            return True
+        return any(phrase in lowered for phrase in cls._GATE_CLEAN_PHRASES)
+
+    def _extract_gate_verdict(self) -> dict:
+        """
+        Extract structured gate verdict from consolidated findings.
+
+        Returns a dict with gate_verdict, gate_findings, and gate_summary
+        for use by orchestrator CV gates. Called when gate_mode=True and
+        workflow is complete.
+
+        Verdict logic:
+        - HALT: any CRITICAL, HIGH, or MEDIUM severity finding
+        - PASS: only LOW or no findings
+
+        Gate parser rollout (Bug B caller-side parser fix, opt-in 2026-05-22):
+        When ``consolidated_findings.issues_found`` is empty AND
+        ``self.expert_analysis`` is present AND the env var
+        ``CLAUDE_GATE_PARSE_RAW_ANALYSIS == "1"``, parse the expert's
+        ``raw_analysis`` text for severity-tagged bullets (see
+        ``_parse_raw_analysis_findings``) and merge them into the gate
+        verdict. Without this branch, PAL's expert findings reach the
+        consumer only as opaque prose — the gate reports PASS/0-findings
+        even when the expert identified CRITICALs. Feature flag is OPT-IN
+        for one dev cycle (per architect risk R-A); default flips to ON
+        after the rollout observation.
+
+        Gate parser (defensive alarm, hardened 2026-06-15): if the parser
+        produces zero findings on the expert path but the raw_analysis text
+        carries a NON-NEGATED blocking-severity signal (see
+        ``_has_unnegated_blocking_signal`` — negation-aware so "no critical
+        issues" does not trip it), the verdict escalates to **DISPUTE**, not
+        PASS. Earlier this path only logged a warning and suffixed the
+        summary while still returning PASS, which silently absorbed a real
+        finding the parser could not structure (the hollow-PASS defect
+        verified live 2026-06-15). DISPUTE routes to strict-mode/human
+        escalation instead of asserting a clean gate.
+        """
+        issues = self.consolidated_findings.issues_found
+
+        # Count by severity
+        severity_counts: dict[str, int] = {}
+        gate_findings = []
+        for issue in issues:
+            sev = issue.get("severity", "unknown").lower()
+            severity_counts[sev] = severity_counts.get(sev, 0) + 1
+            gate_findings.append(
+                {
+                    "description": issue.get("description", str(issue)),
+                    "severity": issue.get("severity", "unknown"),
+                }
+            )
+
+        # Gate parser rollout — opt-in raw_analysis parser, gated by env flag.
+        # Only fires when issues_found is empty (otherwise consolidated_findings
+        # already has the structured data) AND expert_analysis is present.
+        raw_parse_failed = False
+        raw_parse_empty = False
+        # Hoisted to function scope so the raw_parse_failed / raw_parse_empty
+        # DISPUTE branches can surface it in the return payload (Defect B fix,
+        # 2026-07-05): a DISPUTE whose summary says "inspect raw_analysis /
+        # manual review required" MUST travel with the very text to inspect,
+        # or the fail-closed-to-human path hands the reviewer an empty box.
+        raw_text = ""
+        if (
+            not issues
+            and getattr(self, "expert_analysis", None)
+            and os.environ.get("CLAUDE_GATE_PARSE_RAW_ANALYSIS", "1") != "0"
+        ):
+            if isinstance(self.expert_analysis, dict):
+                raw_text = self.expert_analysis.get("raw_analysis", "") or ""
+                if not raw_text:
+                    raw_text = self.expert_analysis.get("expert_analysis", "") or ""
+                if not raw_text:
+                    raw_text = self.expert_analysis.get("analysis", "") or ""
+            elif isinstance(self.expert_analysis, str):
+                raw_text = self.expert_analysis
+            parsed = self._parse_raw_analysis_findings(raw_text) if raw_text else []
+            if parsed:
+                for f in parsed:
+                    sev = f.get("severity", "unknown").lower()
+                    severity_counts[sev] = severity_counts.get(sev, 0) + 1
+                gate_findings.extend(parsed)
+            elif raw_text and self._has_unnegated_blocking_signal(raw_text):
+                # Gate parser — defensive alarm. Parser produced nothing but
+                # the raw text signals a non-negated blocking severity →
+                # genuine format drift the parser could not structure.
+                logger.warning(
+                    "Gate parser: raw_analysis parser returned 0 findings but "
+                    "text carries a non-negated blocking-severity signal — "
+                    "possible format drift. Sample (200 chars): %r",
+                    raw_text[:200],
+                )
+                raw_parse_failed = True
+            elif (
+                raw_text
+                and len(raw_text.strip()) >= self._GATE_PARSE_MIN_CHARS
+                and not self._has_explicit_clean_signal(raw_text)
+            ):
+                # GATE_PARSE_EMPTY fail-closed path: substantive expert analysis, zero
+                # parsed findings, no blocking-severity keyword AND no
+                # explicit clean verdict — the parser has no evidence
+                # either way. Falling through to PASS here was the hollow
+                # thinkdeep-gate defect; flag for DISPUTE instead.
+                logger.warning(
+                    "GATE_PARSE_EMPTY: %d chars of expert analysis parsed "
+                    "to 0 findings with no explicit clean verdict. "
+                    "Sample (200 chars): %r",
+                    len(raw_text),
+                    raw_text[:200],
+                )
+                raw_parse_empty = True
+
+        blocking_severities = {"critical", "high", "medium"}
+        has_blocking = any(severity_counts.get(sev, 0) > 0 for sev in blocking_severities)
+
+        # HOLLOW-GATE FIX (2026-07-11) — THE EXPERT ANALYSIS NEVER RAN.
+        #
+        # Every guard below inspects the CONTENT of an analysis. None of them asked
+        # the prior question: did the analysis happen at all? When the expert times
+        # out, ``self.expert_analysis`` is
+        #   {"status": "analysis_timeout", "error": "... exceeded Ns deadline ..."}
+        # so ``raw_text`` resolves to "" (there is no raw_analysis/expert_analysis/
+        # analysis key), every ``elif raw_text and ...`` branch is skipped, and the
+        # ladder falls straight through to ``else: verdict = "PASS"``.
+        #
+        # A timeout was therefore reported to the caller as a CLEAN GATE. Observed
+        # live 2026-07-11: a gpt-5.2-pro codereview of a change that DELETED A SAFETY
+        # DEFENCE timed out at 270s and came back "PASS: 0 finding(s), none blocking"
+        # with tokens_used=0. A second gate returned PASS in 5s with an empty analysis
+        # body. Both were rubber stamps on unreviewed code; a subsequent real audit of
+        # the same change found 4 HIGH defects.
+        #
+        # PAL already publishes the signal that would have caught this (see the
+        # ``_expert_usage`` block below: "distinguish a real expert call (tokens > 0)
+        # from a hollow/skipped path (tokens == 0)") — nothing consumed it. Fix the
+        # verdict at the source: an analysis that did not COMPLETE can never support a
+        # PASS. Emit DISPUTE so strict mode / the human escalation path adjudicates,
+        # rather than fabricating a HALT we cannot substantiate.
+        expert_incomplete_status = ""
+        _ea = getattr(self, "expert_analysis", None)
+        if isinstance(_ea, dict):
+            _status = str(_ea.get("status", "") or "").strip()
+            # PAL's own contract: a completed run reports status="analysis_complete".
+            # Anything else (analysis_timeout, analysis_error, ...) means no analysis.
+            if _status and _status != "analysis_complete":
+                expert_incomplete_status = _status
+
+        # Verdict precedence (2026-06-15 hollow-gate fix; 2026-07-11 timeout fix):
+        #   1. structured blocking findings → HALT
+        #   2. the expert analysis did not COMPLETE → DISPUTE (NOT PASS).
+        #      No analysis was performed, so there is no evidence for any verdict.
+        #   3. parse failure on blocking-severity prose → DISPUTE (NOT PASS).
+        #      The expert flagged something the parser could not structure;
+        #      asserting a clean PASS would silently absorb a real finding.
+        #      DISPUTE routes to strict-mode/human escalation rather than
+        #      fabricating a synthetic HALT we cannot substantiate.
+        #   4. otherwise → PASS
+        if has_blocking:
+            verdict = "HALT"
+            blockers = sum(severity_counts.get(s, 0) for s in blocking_severities)
+            summary = f"HALT: {blockers} blocking finding(s) — {dict(severity_counts)}"
+        elif expert_incomplete_status:
+            verdict = "DISPUTE"
+            _err = ""
+            if isinstance(_ea, dict):
+                _err = str(_ea.get("error", "") or "")[:300]
+            logger.warning(
+                "EXPERT_ANALYSIS_INCOMPLETE: expert status=%r (not 'analysis_complete') "
+                "— the analysis never ran, so a PASS cannot be asserted. Emitting "
+                "DISPUTE. error=%r",
+                expert_incomplete_status,
+                _err,
+            )
+            summary = (
+                f"DISPUTE (EXPERT_ANALYSIS_INCOMPLETE): the expert analysis did not "
+                f"complete (status={expert_incomplete_status}) — NO analysis was "
+                f"performed, so this gate has no evidence for any verdict and must "
+                f"not report PASS. {_err}"
+            )
+        elif raw_parse_failed:
+            verdict = "DISPUTE"
+            summary = (
+                "DISPUTE: expert analysis reported a blocking severity that the "
+                "parser could not structure (raw_analysis parse failed) — manual "
+                "or strict-mode review required"
+            )
+        elif raw_parse_empty:
+            verdict = "DISPUTE"
+            summary = (
+                "DISPUTE (GATE_PARSE_EMPTY): expert produced substantive "
+                "analysis but no parseable findings and no explicit "
+                "'GATE_VERDICT: CLEAN' line — manual or strict-mode review "
+                "required"
+            )
+        else:
+            verdict = "PASS"
+            total = len(gate_findings)
+            summary = f"PASS: {total} finding(s), none blocking"
+
+        # Usage tracking (expert-gate hardening) — surface expert token usage so
+        # downstream consumers (orchestrator downstream integrity checks,
+        # cost telemetry, dashboard) can distinguish a real expert call
+        # (tokens > 0) from a hollow/skipped path (tokens == 0). Stored on
+        # ``self`` by ``_call_expert_analysis`` before every content-producing
+        # return; defaults to ``{}`` when expert was never called or failed.
+        usage = getattr(self, "_expert_usage", None)
+        if not isinstance(usage, dict):
+            usage = {}
+        tokens_used = int(usage.get("total_tokens", 0) or 0)
+
+        result = {
+            "gate_verdict": verdict,
+            "gate_findings": gate_findings,
+            "gate_summary": summary,
+            "tokens_used": tokens_used,
+        }
+        # Defect B fix (2026-07-05): the raw_parse_failed / raw_parse_empty
+        # branches DISPUTE with a summary that instructs "inspect raw_analysis"
+        # / "manual or strict-mode review required". Ship the raw text with the
+        # verdict so the orchestrator's raw_analysis_excerpt is non-empty and
+        # the human/strict-mode reviewer actually has something to review.
+        # Truncated to match the orchestrator's 16 KB excerpt window.
+        if (raw_parse_empty or raw_parse_failed) and raw_text:
+            result["raw_analysis"] = raw_text[:16384]
+        return result
+
     def _add_workflow_metadata(self, response_data: dict, arguments: dict[str, Any]) -> None:
         """
         Add metadata (provider_used and model_used) to workflow response.
@@ -1311,6 +1968,17 @@ class BaseWorkflowMixin(ABC):
                 response_data["content_type"] = "text"
                 del response_data["expert_analysis"]
             else:
+                # Persistence (expert-analysis persistence): persist the expert analysis on
+                # ``self`` so ``_extract_gate_verdict`` (gate mode) can parse its
+                # ``raw_analysis``. The parser reads ``getattr(self, "expert_analysis",
+                # None)`` which was ALWAYS None in production (only the test fixture set
+                # it) — making the raw_analysis parser dead code and every CV gate 100%
+                # hollow. EXCLUDE ``analysis_timeout`` (Timeout path): a timed-out expert produced
+                # no real analysis, so its dict must not be treated as a successful result
+                # (it carries no usable ``raw_analysis``).
+                if not (isinstance(expert_analysis, dict) and expert_analysis.get("status") == "analysis_timeout"):
+                    self.expert_analysis = expert_analysis
+
                 # Expert analysis was successfully executed - include expert guidance
                 response_data["next_steps"] = self.get_completion_next_steps_message(expert_analysis_used=True)
 
@@ -1467,6 +2135,14 @@ class BaseWorkflowMixin(ABC):
                 if file_content:
                     expert_context = self._add_files_to_expert_context(expert_context, file_content)
 
+            # GATE_PARSE_EMPTY fix (2026-07-05): in gate mode the expert must
+            # emit parseable severity markers or an explicit clean verdict —
+            # without this contract non-codereview tools (thinkdeep etc.)
+            # produce free prose that ``_extract_gate_verdict`` cannot parse
+            # and the gate silently PASS-0s. See GATE_MODE_FORMAT_CONTRACT.
+            if getattr(request, "gate_mode", False):
+                expert_context = f"{expert_context}{self.GATE_MODE_FORMAT_CONTRACT}"
+
             # Get system prompt for this tool with localization support
             base_system_prompt = self.get_system_prompt()
             capability_augmented_prompt = self._augment_system_prompt_with_capabilities(
@@ -1490,14 +2166,54 @@ class BaseWorkflowMixin(ABC):
                 logger.warning(warning)
 
             # Generate AI response - use request parameters if available
-            model_response = provider.generate_content(
-                prompt=prompt,
-                model_name=model_name,
-                system_prompt=system_prompt,
-                temperature=validated_temperature,
-                thinking_mode=self.get_request_thinking_mode(request),
-                images=list(set(self.consolidated_findings.images)) if self.consolidated_findings.images else None,
-            )
+            # Run synchronous provider call in a thread to avoid blocking the asyncio event loop.
+            # Bound the call with a hard deadline so a stuck provider can't outlive the MCP
+            # client and leave the workflow task running indefinitely (TOOL_COMPLETED would
+            # never fire). The leaked thread, if any, terminates within provider read_timeout
+            # because openai_compatible.py:148 caps it at 180s.
+            # Timeout override — per-call override via WorkflowRequest.expert_timeout_s.
+            # ``arguments`` is the raw dict from the MCP request, so a caller
+            # (e.g. orchestrator async-queue worker) can pin a value without
+            # mutating the long-lived PAL subprocess env.
+            expert_timeout_s = _get_expert_analysis_timeout(arguments.get("expert_timeout_s"))
+            try:
+                provider_call = asyncio.to_thread(
+                    provider.generate_content,
+                    prompt=prompt,
+                    model_name=model_name,
+                    system_prompt=system_prompt,
+                    temperature=validated_temperature,
+                    thinking_mode=self.get_request_thinking_mode(request),
+                    images=list(set(self.consolidated_findings.images)) if self.consolidated_findings.images else None,
+                )
+                if expert_timeout_s > 0:
+                    model_response = await asyncio.wait_for(provider_call, timeout=expert_timeout_s)
+                else:
+                    model_response = await provider_call
+                # Usage tracking (expert-gate hardening) — persist token usage on
+                # ``self`` so ``_extract_gate_verdict`` (gate mode) can surface
+                # it as ``tokens_used``. Same persistence-trap class as T1.1: the
+                # method is no-arg and cannot see ``model_response`` locals, so
+                # we store the usage on the instance before any content-
+                # producing return path. Empty dict on absent/None usage so
+                # the gate emits ``tokens_used=0`` (sentinel) instead of None.
+                self._expert_usage = _normalize_expert_usage(model_response)
+            except asyncio.TimeoutError:
+                logger.warning(
+                    "[%s] Expert analysis exceeded %.1fs EXPERT_ANALYSIS_TIMEOUT — returning timeout error",
+                    self.get_name(),
+                    expert_timeout_s,
+                )
+                # Usage tracking — timed-out expert produced no tokens; mark explicit empty.
+                self._expert_usage = {}
+                return {
+                    "status": "analysis_timeout",
+                    "error": (
+                        f"Expert analysis exceeded {expert_timeout_s:.1f}s deadline "
+                        "(set EXPERT_ANALYSIS_TIMEOUT to override; 0 disables)"
+                    ),
+                    "model_used": model_name,
+                }
 
             if model_response.content:
                 content = model_response.content.strip()
@@ -1511,6 +2227,13 @@ class BaseWorkflowMixin(ABC):
                 try:
                     # Try to parse as JSON
                     analysis_result = json.loads(content)
+                    # JSON path (expert-analysis JSON compatibility): when the expert
+                    # returns JSON it usually lacks a ``raw_analysis`` key, so the gate
+                    # parser (which reads ``raw_analysis``) would still see nothing and
+                    # the gate stays hollow for JSON responses even after the persistence.
+                    # Preserve the raw text so the narrative is always reachable.
+                    if isinstance(analysis_result, dict):
+                        analysis_result.setdefault("raw_analysis", model_response.content)
                     return analysis_result
                 except json.JSONDecodeError as e:
                     # Log the parse error with more details but don't fail
@@ -1528,10 +2251,15 @@ class BaseWorkflowMixin(ABC):
                         "note": "Analysis provided in plain text format",
                     }
             else:
+                # Usage tracking — empty response has no usable token count.
+                self._expert_usage = {}
                 return {"error": "No response from model", "status": "empty_response"}
 
         except Exception as e:
             logger.error(f"Error calling expert analysis: {e}", exc_info=True)
+            # Usage tracking — surface failure as zero-token gate, never let stale
+            # ``self._expert_usage`` from a prior successful call leak through.
+            self._expert_usage = {}
             return {"error": str(e), "status": "analysis_error"}
 
     def _process_work_step(self, step_data: dict):
