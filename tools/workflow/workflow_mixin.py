@@ -782,25 +782,9 @@ class BaseWorkflowMixin(ABC):
             # Handle continuation
             continuation_id = request.continuation_id
 
-            # Restore workflow state on continuation
+            # Restore workflow state on continuation.
             if continuation_id:
-                from utils.conversation_memory import get_thread
-
-                thread = get_thread(continuation_id)
-                if thread and thread.turns:
-                    # Find the most recent assistant turn from this tool with workflow state
-                    for turn in reversed(thread.turns):
-                        if turn.role == "assistant" and turn.tool_name == self.get_name() and turn.model_metadata:
-                            state = turn.model_metadata
-                            if isinstance(state, dict) and "work_history" in state:
-                                self.work_history = state.get("work_history", [])
-                                self.initial_request = state.get("initial_request")
-                                # Rebuild consolidated findings from restored history
-                                self._reprocess_consolidated_findings()
-                                logger.debug(
-                                    f"[{self.get_name()}] Restored workflow state with {len(self.work_history)} history items"
-                                )
-                                break  # State restored, exit loop
+                self.restore_workflow_state_from_thread(continuation_id)
 
             # Adjust total steps if needed
             if request.step_number > request.total_steps:
@@ -1274,6 +1258,40 @@ class BaseWorkflowMixin(ABC):
 
         return response_data
 
+    def get_persistent_workflow_state(self) -> dict:
+        """Return state required to continue this workflow on a new tool instance."""
+        return {
+            "work_history": self.work_history,
+            "initial_request": getattr(self, "initial_request", None),
+        }
+
+    def restore_persistent_workflow_state(self, state: dict) -> None:
+        """Restore state previously produced by ``get_persistent_workflow_state``."""
+        self.work_history = state.get("work_history", [])
+        self.initial_request = state.get("initial_request")
+        self._reprocess_consolidated_findings()
+
+    def restore_workflow_state_from_thread(self, continuation_id: str) -> bool:
+        """Restore the latest state for this tool from conversation memory."""
+        from utils.conversation_memory import get_thread
+
+        thread = get_thread(continuation_id)
+        if not thread or not thread.turns:
+            return False
+
+        for turn in reversed(thread.turns):
+            if turn.role == "assistant" and turn.tool_name == self.get_name() and turn.model_metadata:
+                state = turn.model_metadata
+                if isinstance(state, dict) and "work_history" in state:
+                    self.restore_persistent_workflow_state(state)
+                    logger.debug(
+                        "[%s] Restored workflow state with %d history items",
+                        self.get_name(),
+                        len(self.work_history),
+                    )
+                    return True
+        return False
+
     def store_conversation_turn(self, continuation_id: str, response_data: dict, request):
         """
         Store the conversation turn. Tools can override for custom memory storage.
@@ -1282,7 +1300,7 @@ class BaseWorkflowMixin(ABC):
         clean_content = self._extract_clean_workflow_content_for_history(response_data)
 
         # Serialize workflow state for persistence across stateless tool calls
-        workflow_state = {"work_history": self.work_history, "initial_request": getattr(self, "initial_request", None)}
+        workflow_state = self.get_persistent_workflow_state()
 
         add_turn(
             thread_id=continuation_id,

@@ -460,6 +460,27 @@ of the evidence, even when it strongly points in one direction.""",
 
         return response_data
 
+    def get_persistent_workflow_state(self) -> dict:
+        """Persist consensus-specific state for continuation on a fresh instance."""
+        state = super().get_persistent_workflow_state()
+        state.update(
+            {
+                "initial_prompt": self.initial_prompt,
+                "original_proposal": self.original_proposal,
+                "models_to_consult": self.models_to_consult,
+                "accumulated_responses": self.accumulated_responses,
+            }
+        )
+        return state
+
+    def restore_persistent_workflow_state(self, state: dict) -> None:
+        """Restore generic and consensus-specific continuation state."""
+        super().restore_persistent_workflow_state(state)
+        self.initial_prompt = state.get("initial_prompt")
+        self.original_proposal = state.get("original_proposal")
+        self.models_to_consult = state.get("models_to_consult", [])
+        self.accumulated_responses = state.get("accumulated_responses", [])
+
     async def execute_workflow(self, arguments: dict[str, Any]) -> list:
         """Override execute_workflow to handle model consultations between steps."""
 
@@ -469,8 +490,15 @@ of the evidence, even when it strongly points in one direction.""",
         # Validate request
         request = self.get_workflow_request_model()(**arguments)
 
-        # Resolve existing continuation_id or create a new one on first step
+        # Resolve existing continuation_id or create a new one on first step.
         continuation_id = request.continuation_id
+        if continuation_id and request.step_number > 1:
+            self.restore_workflow_state_from_thread(continuation_id)
+            # Older stored turns may predate consensus-specific state. The
+            # request still carries the immutable consultation list, so use it
+            # as a compatibility fallback rather than completing with zero models.
+            if not self.models_to_consult:
+                self.models_to_consult = request.models or []
 
         if request.step_number == 1:
             if not continuation_id:

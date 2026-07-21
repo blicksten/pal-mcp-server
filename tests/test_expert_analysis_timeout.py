@@ -17,17 +17,17 @@ import pytest
 from tools.shared.base_models import ConsolidatedFindings
 from tools.thinkdeep import ThinkDeepTool
 from tools.workflow.workflow_mixin import (
-    _DEFAULT_EXPERT_ANALYSIS_TIMEOUT,
+    _DIRECT_EXPERT_ANALYSIS_TIMEOUT,
     _get_expert_analysis_timeout,
 )
 
 
 class TestExpertAnalysisTimeoutEnvParser:
-    """Helper resolves EXPERT_ANALYSIS_TIMEOUT from env, falling back on bad input."""
+    """Helper resolves explicit/env timeouts and falls back to the direct-call default."""
 
     def test_default_when_unset(self, monkeypatch):
         monkeypatch.delenv("EXPERT_ANALYSIS_TIMEOUT", raising=False)
-        assert _get_expert_analysis_timeout() == _DEFAULT_EXPERT_ANALYSIS_TIMEOUT
+        assert _get_expert_analysis_timeout() == _DIRECT_EXPERT_ANALYSIS_TIMEOUT
 
     def test_explicit_value(self, monkeypatch):
         monkeypatch.setenv("EXPERT_ANALYSIS_TIMEOUT", "120.5")
@@ -43,7 +43,7 @@ class TestExpertAnalysisTimeoutEnvParser:
 
     def test_bad_input_falls_back(self, monkeypatch):
         monkeypatch.setenv("EXPERT_ANALYSIS_TIMEOUT", "not-a-number")
-        assert _get_expert_analysis_timeout() == _DEFAULT_EXPERT_ANALYSIS_TIMEOUT
+        assert _get_expert_analysis_timeout() == _DIRECT_EXPERT_ANALYSIS_TIMEOUT
 
 
 class TestExpertAnalysisTimeoutPath:
