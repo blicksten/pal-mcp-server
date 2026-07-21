@@ -16,7 +16,7 @@ PAL MCP is an open-source Model Context Protocol (MCP) server that acts as middl
 - **No Warranty**: This software is provided "AS IS" under the Apache 2.0 License, without warranties of any kind. See the [LICENSE](LICENSE) file for full terms.
 - **User Responsibility**: The AI client (not PAL MCP) controls tool invocations and workflows. Users are responsible for reviewing AI-generated outputs and actions.
 - **API Key Security**: You are responsible for securing your own API keys. Never commit keys to version control or share them publicly.
-- **Third-Party Services**: PAL MCP connects to external AI providers (Google, OpenAI, Azure, etc.). Their terms of service and privacy policies apply to data sent through this server.
+- **Third-Party Services**: PAL MCP connects to external AI providers (Anthropic, OpenAI, Google, Azure, and others). Their terms of service and privacy policies apply to data sent through this server.
 
 ## Reporting a Vulnerability
 
@@ -75,6 +75,7 @@ We practice coordinated disclosure. Please allow reasonable time to address issu
 3. **Use Local Models**: For sensitive codebases, consider using Ollama with local models
 4. **Network Security**: When self-hosting, ensure appropriate network controls
 5. **Keep Updated**: Regularly update to the latest version for security fixes
+6. **Review External Analysis Scope**: Model-backed reviews send the supplied prompts, diffs, and file content to the selected provider. Remove secrets and unrelated proprietary context before invoking them.
 
 ## Recognition
 

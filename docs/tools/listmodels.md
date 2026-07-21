@@ -46,13 +46,18 @@ The tool displays:
 📋 Available Models by Provider
 
 🔹 Google (Gemini) - ✅ Configured
-  • pro (gemini-2.5-pro) - 1M context, thinking modes
-  • flash (gemini-2.0-flash-experimental) - 1M context, ultra-fast
+  • pro (gemini-3-pro-preview) - 1M context, thinking modes
+  • flash (gemini-2.5-flash) - 1M context, fast
 
 🔹 OpenAI - ✅ Configured  
-  • o3 (o3) - 200K context, strong reasoning
-  • o3-mini (o3-mini) - 200K context, balanced
-  • o4-mini (o4-mini) - 200K context, latest reasoning
+  • gpt-5.6 (gpt-5.6-sol) - 1.05M context, frontier reasoning
+  • terra (gpt-5.6-terra) - 1.05M context, balanced
+  • luna (gpt-5.6-luna) - 1.05M context, efficient
+
+🔹 Anthropic - ✅ Configured
+  • fable (claude-fable-5) - 1M context, adaptive thinking
+  • sonnet (claude-sonnet-5) - 1M context, balanced
+  • haiku (claude-haiku-4-5-20251001) - 200K context, fast
 
 🔹 Custom/Local - ✅ Configured
   • local-llama (llama3.2) - 128K context, local inference
@@ -76,7 +81,8 @@ The available models depend on your configuration:
 
 **API Keys Required:**
 - `GEMINI_API_KEY` - Enables Gemini Pro and Flash models
-- `OPENAI_API_KEY` - Enables OpenAI O3, O4-mini, and GPT models
+- `OPENAI_API_KEY` - Enables GPT-5.6 and retained GPT/O-series models
+- `ANTHROPIC_API_KEY` - Enables native Claude models
 - `OPENROUTER_API_KEY` - Enables access to multiple providers through OpenRouter
 - `CUSTOM_API_URL` - Enables local/custom models (Ollama, vLLM, etc.)
 

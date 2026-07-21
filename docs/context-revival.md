@@ -54,7 +54,7 @@ Here's how this works in practice with a modern AI/ML workflow:
 You: "Help me design a RAG system for our customer support chatbot. I want to integrate vector embeddings with real-time retrieval. think deeply with pal using 03 after you've come up with a detailed plan."
 
 Claude: "I'll analyze your requirements and design a comprehensive RAG architecture..."
-→ Uses [`thinkdeep`](../README.md#1-chat---general-development-chat--collaborative-thinking) to brainstorm the overall approach
+→ Uses [`thinkdeep`](tools/thinkdeep.md) to brainstorm the overall approach
 → PAL creates a new thread: abc123-def456-ghi789
 → PAL responds, Claude finalizes the plan and presents it to you
 
@@ -92,12 +92,16 @@ saved document / `CLAUDE.md` etc - no need. PAL remembers.
 The system is highly configurable:
 
 ```env
-# Maximum conversation turns (default: 20)
-MAX_CONVERSATION_TURNS=20
+# Maximum retained messages (default: 50)
+MAX_CONVERSATION_TURNS=50
 
 # Thread expiration in hours (default: 3) 
 CONVERSATION_TIMEOUT_HOURS=3
 ```
+
+Conversation state is stored in the PAL process, not on disk. It survives MCP
+requests and client context compaction while that process stays alive, but it
+does not survive a PAL restart.
 
 ## The Result: True AI Orchestration
 

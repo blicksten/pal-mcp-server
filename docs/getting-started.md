@@ -29,7 +29,7 @@ You need at least one API key. Choose based on your needs:
 
 **OpenAI:**
 - Visit [OpenAI Platform](https://platform.openai.com/api-keys)
-- Generate an API key for GPT-5.2, GPT-5.1-Codex, GPT-5, O3 access
+- Generate an API key for the GPT-5.6 family and any retained GPT-5/O-series models your account can access
 
 **Anthropic:**
 - Visit [Anthropic Console](https://console.anthropic.com/settings/keys)
@@ -185,7 +185,9 @@ Create or edit `~/.qwen/settings.json`:
 }
 ```
 
-Replace the placeholder API key with the providers you use (Gemini, OpenAI, OpenRouter, etc.).
+Replace the placeholder API key with the providers you use (Anthropic, OpenAI,
+Gemini, OpenRouter, etc.). Multiple native provider keys can be present in the
+same PAL server.
 
 **For OpenCode CLI:**
 Edit `~/.config/opencode/opencode.json`:
@@ -210,7 +212,10 @@ Edit `~/.config/opencode/opencode.json`:
 }
 ```
 
-Add any other API keys you rely on (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, etc.).
+Add any other API keys you rely on (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+`OPENROUTER_API_KEY`, etc.).
+
+<a id="ide-clients"></a>
 
 #### IDE Clients (Cursor & VS Code)
 
@@ -234,7 +239,7 @@ PAL works in GUI IDEs that speak MCP. The configuration mirrors the CLI examples
 3. When prompted, use the same values as above:
    - Command: `sh`
    - Args: `-c` and the `uvx` bootstrap loop
-   - Environment: add the API keys you need (e.g. `GEMINI_API_KEY`, `OPENAI_API_KEY`)
+   - Environment: add the API keys you need (e.g. `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`)
 4. Save the JSON snippet the extension generates. VS Code will reload the server automatically the next time you interact with Claude.
 
 👉 Pro tip: If you prefer a one-line command, replace the long loop with `uvx --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server`—just make sure `uvx` is on your PATH for every client.
@@ -292,7 +297,7 @@ Add your API keys (at least one required):
 ```env
 # Choose your providers (at least one required)
 GEMINI_API_KEY=your-gemini-api-key-here      # For Gemini models  
-OPENAI_API_KEY=your-openai-api-key-here      # For GPT-5.2, GPT-5.1-Codex, O3
+OPENAI_API_KEY=your-openai-api-key-here      # For GPT-5.6 and retained GPT-5/O-series models
 ANTHROPIC_API_KEY=your-anthropic-key-here    # For native Claude models
 XAI_API_KEY=your-xai-api-key-here            # For Grok models
 OPENROUTER_API_KEY=your-openrouter-key       # For multiple models

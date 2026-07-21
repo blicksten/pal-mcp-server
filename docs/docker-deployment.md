@@ -38,6 +38,9 @@ GEMINI_API_KEY=your_gemini_api_key_here
 # OpenAI
 OPENAI_API_KEY=your_openai_api_key_here
 
+# Anthropic Claude
+ANTHROPIC_API_KEY=your_anthropic_api_key_here
+
 # X.AI GROK
 XAI_API_KEY=your_xai_api_key_here
 
@@ -252,7 +255,7 @@ cat .env
 **4. API key validation errors:**
 ```bash
 # Check environment variables in container
-docker exec pal-mcp-server env | grep -E "(GEMINI|OPENAI|XAI)"
+docker exec pal-mcp-server env | grep -E "(GEMINI|OPENAI|ANTHROPIC|XAI)"
 ```
 
 ### Debug Mode
@@ -432,6 +435,7 @@ Configure Claude Desktop to use the containerized server. **Choose one of the co
 # At least one API key is required
 GEMINI_API_KEY=your_gemini_key
 OPENAI_API_KEY=your_openai_key
+ANTHROPIC_API_KEY=your_anthropic_key
 # ... other keys
 ```
 

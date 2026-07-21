@@ -300,7 +300,7 @@ needs additional alias handling beyond the shared behaviour.
 - [ ] Added to `ProviderType` enum in `providers/shared/provider_type.py`
 - [ ] Created provider class with all required methods
 - [ ] Added API key mapping in `providers/registry.py`
-- [ ] Added to provider priority order in `registry.py`
+- [ ] Added to provider priority order in `providers/registry.py`
 - [ ] Imported and registered in `server.py`
 - [ ] Basic tests verify model validation and capabilities
 - [ ] Tested with real API calls

@@ -35,6 +35,7 @@ from utils.conversation_memory import add_turn, create_thread
 
 from ..shared.base_models import ConsolidatedFindings
 from ..shared.exceptions import ToolExecutionError
+from ..shared.model_call import call_model
 
 logger = logging.getLogger(__name__)
 
@@ -1400,7 +1401,8 @@ class BaseWorkflowMixin(ABC):
         match — the raw_analysis text may have mixed case from different
         decoding paths.
 
-        Plan: PLAN-hollow-gate-blockers.md §Gate parser (cross-product fix).
+        The parser is shared across workflow tools so every gate applies the same
+        severity contract.
         """
         if not raw_text:
             return []
@@ -2195,8 +2197,9 @@ class BaseWorkflowMixin(ABC):
             # mutating the long-lived PAL subprocess env.
             expert_timeout_s = _get_expert_analysis_timeout(arguments.get("expert_timeout_s"))
             try:
-                provider_call = asyncio.to_thread(
-                    provider.generate_content,
+                provider_call = call_model(
+                    provider,
+                    tool_name=self.get_name(),
                     prompt=prompt,
                     model_name=model_name,
                     system_prompt=system_prompt,

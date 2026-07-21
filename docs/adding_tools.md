@@ -154,7 +154,8 @@ never calls out to the assistant model.
 ## 6. Validate the Tool
 
 - Run unit tests that cover any new request/response logic: `python -m pytest tests/ -v -m "not integration"`.
-- Add a simulator scenario in `simulator_tests/communication_simulator_test.py` to exercise the tool end-to-end and
+- Add a scenario under `simulator_tests/` and register it in the root
+  `communication_simulator_test.py` harness to exercise the tool end-to-end; then
   run it with `python communication_simulator_test.py --individual <case>` or `--quick` for the fast smoke suite.
 - If the tool interacts with external providers or multiple models, consider integration coverage via
   `./run_integration_tests.sh --with-simulator`.

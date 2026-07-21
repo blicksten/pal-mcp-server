@@ -23,6 +23,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class AnthropicRefusalError(RuntimeError):
+    """Raised when Claude returns a policy refusal as a successful response."""
+
+
 class AnthropicModelProvider(RegistryBackedProviderMixin, ModelProvider):
     """First-party Claude integration built on Anthropic's official SDK."""
 
@@ -30,7 +34,7 @@ class AnthropicModelProvider(RegistryBackedProviderMixin, ModelProvider):
     MODEL_CAPABILITIES: ClassVar[dict[str, ModelCapabilities]] = {}
 
     _ADAPTIVE_THINKING_MODELS = frozenset({"claude-opus-4-8", "claude-sonnet-4-6"})
-    _IMPLICIT_ADAPTIVE_THINKING_MODELS = frozenset({"claude-sonnet-5"})
+    _IMPLICIT_ADAPTIVE_THINKING_MODELS = frozenset({"claude-fable-5", "claude-sonnet-5"})
     _THINKING_RATIOS = {
         "minimal": 0.04,
         "low": 0.12,
@@ -141,6 +145,7 @@ class AnthropicModelProvider(RegistryBackedProviderMixin, ModelProvider):
                     response = stream.get_final_message()
             else:
                 response = self.client.messages.create(**request)
+            self._raise_if_refusal(response)
             content = "\n".join(
                 block.text for block in response.content if getattr(block, "type", None) == "text" and block.text
             )
@@ -171,6 +176,19 @@ class AnthropicModelProvider(RegistryBackedProviderMixin, ModelProvider):
                 f"Anthropic API error for model {resolved_model} after {attempts} attempt"
                 f"{'s' if attempts > 1 else ''}: {exc}"
             ) from exc
+
+    @staticmethod
+    def _raise_if_refusal(response) -> None:
+        """Turn Fable's HTTP-200 refusal into an explicit non-retryable error."""
+        if getattr(response, "stop_reason", None) != "refusal":
+            return
+
+        details = getattr(response, "stop_details", None)
+        category = getattr(details, "category", None)
+        explanation = getattr(details, "explanation", None)
+        context = ", ".join(part for part in (category, explanation) if part)
+        suffix = f" ({context})" if context else ""
+        raise AnthropicRefusalError(f"Anthropic model refused the request{suffix}")
 
     @staticmethod
     def _resolve_max_tokens(requested: int | None, capabilities: ModelCapabilities) -> int:
@@ -275,11 +293,11 @@ class AnthropicModelProvider(RegistryBackedProviderMixin, ModelProvider):
             return None
 
         if category == ToolModelCategory.EXTENDED_REASONING:
-            preferences = ["claude-opus-4-8", "claude-sonnet-5", "claude-sonnet-4-6"]
+            preferences = ["claude-fable-5", "claude-opus-4-8", "claude-sonnet-5", "claude-sonnet-4-6"]
         elif category == ToolModelCategory.FAST_RESPONSE:
             preferences = ["claude-haiku-4-5-20251001", "claude-sonnet-5", "claude-sonnet-4-6"]
         else:
-            preferences = ["claude-sonnet-5", "claude-opus-4-8", "claude-sonnet-4-6"]
+            preferences = ["claude-sonnet-5", "claude-opus-4-8", "claude-fable-5", "claude-sonnet-4-6"]
 
         return next((model for model in preferences if model in allowed_models), allowed_models[0])
 

@@ -1,12 +1,13 @@
 # PAL MCP Server Documentation
 
-_Formerly known as PAL MCP. See the short [name change note](name-change.md) for context._
+_Formerly known as Zen MCP. See the short [name change note](name-change.md) for context._
 
 | Document | Description |
 |----------|-------------|
 | [Getting Started](getting-started.md) | Installation paths, prerequisite setup, and first-run guidance. |
 | [Adding Providers](adding_providers.md) | How to register new AI providers and advertise capabilities. |
 | [Anthropic](anthropic.md) | Configure the native Anthropic API, Claude models, thinking, and credential safety. |
+| [Release Candidate Changes](release-candidate.md) | Exact fork scope, rationale, verification record, and pre-push checklist. |
 | [Azure OpenAI](azure_openai.md) | Configure Azure deployments, capability overrides, and env mappings. |
 | [Model Ranking](model_ranking.md) | How intelligence scores translate into auto-mode ordering. |
 | [Custom Models](custom_models.md) | Configure OpenRouter/custom models and aliases. |

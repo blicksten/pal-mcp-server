@@ -293,9 +293,9 @@ def test_flag_on_defensive_alarm_escalates_to_dispute(monkeypatch, caplog) -> No
     assert result["gate_findings"] == []
     assert "raw_analysis parse failed" in result["gate_summary"]
     # Verify the alarm fired.
-    assert any("Gate parser" in rec.getMessage() for rec in caplog.records), (
-        f"defensive alarm log not emitted; records={[r.getMessage() for r in caplog.records]!r}"
-    )
+    assert any(
+        "Gate parser" in rec.getMessage() for rec in caplog.records
+    ), f"defensive alarm log not emitted; records={[r.getMessage() for r in caplog.records]!r}"
 
 
 def test_flag_on_negated_severity_stays_pass(monkeypatch) -> None:
@@ -362,9 +362,9 @@ def test_flag_on_substantive_marker_free_prose_disputes(monkeypatch, caplog) -> 
         result = _extract(host)
     assert result["gate_verdict"] == "DISPUTE"
     assert "GATE_PARSE_EMPTY" in result["gate_summary"]
-    assert any("GATE_PARSE_EMPTY" in rec.getMessage() for rec in caplog.records), (
-        f"GATE_PARSE_EMPTY log not emitted; records={[r.getMessage() for r in caplog.records]!r}"
-    )
+    assert any(
+        "GATE_PARSE_EMPTY" in rec.getMessage() for rec in caplog.records
+    ), f"GATE_PARSE_EMPTY log not emitted; records={[r.getMessage() for r in caplog.records]!r}"
 
 
 def test_flag_on_explicit_clean_token_stays_pass(monkeypatch) -> None:
@@ -792,9 +792,9 @@ def test_expert_timeout_must_not_pass() -> None:
         "Expert analysis exceeded 270.0s deadline",
     )
     result = _extract(host)
-    assert result["gate_verdict"] != "PASS", (
-        "a timed-out expert analysis was reported as a clean gate — this is the hollow-gate defect"
-    )
+    assert (
+        result["gate_verdict"] != "PASS"
+    ), "a timed-out expert analysis was reported as a clean gate — this is the hollow-gate defect"
     assert result["gate_verdict"] == "DISPUTE"
     assert "EXPERT_ANALYSIS_INCOMPLETE" in result["gate_summary"]
     assert "analysis_timeout" in result["gate_summary"]

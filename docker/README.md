@@ -5,7 +5,7 @@
 ### 1. Prerequisites
 
 - Docker installed (Docker Compose optional)
-- At least one API key (Gemini, OpenAI, xAI, etc.)
+- At least one provider credential (Anthropic, OpenAI, Gemini, X.AI, OpenRouter, DIAL, etc.)
 
 ### 2. Configuration
 
@@ -14,7 +14,7 @@
 cp .env.example .env
 
 # Edit with your API keys (at least one required)
-# Required: GEMINI_API_KEY or OPENAI_API_KEY or XAI_API_KEY
+# Required: configure at least one provider credential
 nano .env
 ```
 
@@ -281,17 +281,17 @@ docker run --rm -i --env-file .env pal-mcp-server:latest 2>&1 | tee docker.log
 Create a `.env` file with at least one API key:
 
 ```bash
-# Required: At least one API key
+# At least one provider credential is required; these are examples.
 GEMINI_API_KEY=your_gemini_key_here
 OPENAI_API_KEY=your_openai_key_here
+ANTHROPIC_API_KEY=your_anthropic_key_here
 
 # Optional configuration
 LOG_LEVEL=INFO
 DEFAULT_MODEL=auto
 DEFAULT_THINKING_MODE_THINKDEEP=high
 
-# Optional API keys (leave empty if not used)
-ANTHROPIC_API_KEY=
+# Additional provider credentials (leave empty if not used)
 XAI_API_KEY=
 DIAL_API_KEY=
 OPENROUTER_API_KEY=

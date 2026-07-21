@@ -1,8 +1,9 @@
 """
 Tests for cassette semantic matching to prevent breaks from prompt changes.
 
-This validates that o3 model cassettes match on semantic content (model + user question)
-rather than exact request bodies, preventing cassette breaks when system prompts change.
+This validates that prompt-heavy model cassettes match on semantic content (model +
+user question) rather than exact request bodies, preventing cassette breaks when
+internal prompts change.
 """
 
 import hashlib
@@ -77,8 +78,8 @@ class TestCassetteSemanticMatching:
 
         assert hash1 == hash2, "Hashes should match for same semantic content"
 
-    def test_non_o3_model_exact_matching(self, dummy_cassette):
-        """Test that non-o3 models still use exact matching."""
+    def test_non_semantic_model_exact_matching(self, dummy_cassette):
+        """Test that older chat models still use exact matching."""
         transport = ReplayTransport(str(dummy_cassette))
 
         request_body = {
@@ -87,7 +88,73 @@ class TestCassetteSemanticMatching:
         }
 
         # Should not use semantic matching
-        assert not transport._is_o3_model_request(request_body)
+        assert not transport._uses_semantic_matching(request_body)
+
+    def test_gpt5_chat_semantic_matching(self, dummy_cassette):
+        """GPT-5 requests ignore system-prompt drift but retain user intent."""
+        transport = ReplayTransport(str(dummy_cassette))
+        request1 = {
+            "model": "gpt-5",
+            "temperature": 1.0,
+            "stream": False,
+            "messages": [
+                {"role": "system", "content": "System prompt v1"},
+                {
+                    "role": "user",
+                    "content": "Instructions v1\n=== USER REQUEST ===\nHow far is the Moon?\n=== END REQUEST ===",
+                },
+            ],
+        }
+        request2 = {
+            **request1,
+            "messages": [
+                {"role": "system", "content": "System prompt v2"},
+                {
+                    "role": "user",
+                    "content": "Instructions v2\n=== USER REQUEST ===\nHow far is the Moon?\n=== END REQUEST ===",
+                },
+            ],
+        }
+
+        assert transport._uses_semantic_matching(request1)
+        assert transport._extract_semantic_fields(request1) == transport._extract_semantic_fields(request2)
+
+    def test_gpt5_chat_different_questions_do_not_match(self, dummy_cassette):
+        """Semantic matching still distinguishes different user requests."""
+        transport = ReplayTransport(str(dummy_cassette))
+        base_request = {
+            "model": "gpt-5",
+            "temperature": 1.0,
+            "stream": False,
+            "messages": [{"role": "user", "content": "=== USER REQUEST ===\nQuestion one\n=== END REQUEST ==="}],
+        }
+        other_request = {
+            **base_request,
+            "messages": [{"role": "user", "content": "=== USER REQUEST ===\nQuestion two\n=== END REQUEST ==="}],
+        }
+
+        assert transport._extract_semantic_fields(base_request) != transport._extract_semantic_fields(other_request)
+
+    def test_gpt5_continuation_uses_latest_request(self, dummy_cassette):
+        """Conversation history cannot mask the current continuation question."""
+        transport = ReplayTransport(str(dummy_cassette))
+        request_body = {
+            "model": "gpt-5",
+            "temperature": 1.0,
+            "stream": False,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": (
+                        "History: === USER REQUEST ===\nOld question\n=== END REQUEST ===\n"
+                        "=== NEW USER INPUT ===\n=== USER REQUEST ===\nNew question\n=== END REQUEST ==="
+                    ),
+                }
+            ],
+        }
+
+        semantic = transport._extract_semantic_fields(request_body)
+        assert semantic["user_question"] == "New question"
 
     def test_o3_mini_semantic_matching(self, dummy_cassette):
         """Test that o3-mini also uses semantic matching."""

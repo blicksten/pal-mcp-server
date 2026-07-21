@@ -30,13 +30,13 @@ with the best architecture for my project
 ## Tool Parameters
 
 - `prompt`: Your current thinking/analysis to extend and validate (required)
-- `model`: auto|pro|flash|flash-2.0|flashlite|o3|o3-mini|o4-mini|gpt4.1|gpt5.2|gpt5.1-codex|gpt5.1-codex-mini|gpt5|gpt5-mini|gpt5-nano (default: server default)
+- `model`: `auto`, any model reported by `listmodels`, or a configured alias such as `gpt-5.6`, `fable`, `sonnet`, `pro`, or `flash` (default: server default)
 - `problem_context`: Additional context about the problem or goal
 - `focus_areas`: Specific aspects to focus on (architecture, performance, security, etc.)
 - `files`: Optional file paths or directories for additional context (absolute paths)
 - `images`: Optional images for visual analysis (absolute paths)
 - `temperature`: Temperature for creative thinking (0-1, default 0.7)
-- `thinking_mode`: minimal|low|medium|high|max (default: high, Gemini only)
+- `thinking_mode`: minimal|low|medium|high|max (default: high; applied when supported by the selected provider)
 - `continuation_id`: Continue previous conversations
 
 ## Usage Examples

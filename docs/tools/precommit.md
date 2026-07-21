@@ -28,6 +28,11 @@ After Claude completes the investigation (unless precommit_type is **internal**)
 - Requirement compliance assessment
 - Final recommendations for safe commit
 
+External validation sends the supplied diff, findings, and relevant file
+content to the selected model provider. Remove secrets and unrelated
+proprietary material first; use `precommit_type=internal` when the code must
+not leave the local client boundary.
+
 **Special Notes**: 
 - Default validation type is **external** (uses expert model for additional review)
 - To skip expert validation, explicitly request "don't use any other model" or set precommit_type to "internal"
@@ -36,7 +41,9 @@ After Claude completes the investigation (unless precommit_type is **internal**)
 
 ## Model Recommendation
 
-Pre-commit validation benefits significantly from models with extended context windows like Gemini Pro, which can analyze extensive changesets across multiple files and repositories simultaneously. This comprehensive view enables detection of cross-file dependencies, architectural inconsistencies, and integration issues that might be missed when reviewing changes in isolation due to context constraints.
+Pre-commit validation benefits from high-capability models with extended
+contexts, such as GPT-5.6 Sol, Claude Fable 5 / Opus 4.8, or Gemini Pro. Use
+`listmodels` to confirm what the current deployment actually exposes.
 
 ## Visual Example
 
@@ -59,7 +66,9 @@ to **Publish all Changes** was made after a rigorous set of prompts where it exa
 from different angles (performance, bugs, anti-patterns etc). After confirming that unit tests were 
 passing, it went ahead with an initial review with O3; came back clean - all good to go. O3 was happy, everything looked great.
 
-Then it shared the changes and relevant code with Gemini 3.0 Pro - the following is the outcome:
+Then it shared the changes and relevant code with Gemini 3.0 Pro. The archived
+output below preserves the model names used when that example was recorded;
+they are not the current recommendation:
 
 ```
 ⏺ pal:precommit (MCP)(step: "FINAL VALIDATION COMPLETE. All changes have been thoroughly analyzed and are ready for
@@ -140,14 +149,14 @@ Use pal and perform a thorough precommit ensuring there aren't any new regressio
 **Initial Configuration (used in step 1):**
 - `path`: Starting directory to search for repos (REQUIRED for step 1, must be absolute path)
 - `prompt`: The original user request description for the changes (required for context)
-- `model`: auto|pro|flash|flash-2.0|flashlite|o3|o3-mini|o4-mini|gpt4.1|gpt5.2|gpt5.1-codex|gpt5.1-codex-mini|gpt5|gpt5-mini|gpt5-nano (default: server default)
+- `model`: `auto`, any model reported by `listmodels`, or a configured alias such as `gpt-5.6`, `fable`, `opus`, `sonnet`, `pro`, or `flash` (default: server default)
 - `compare_to`: Compare against a branch/tag instead of local changes (optional)
 - `severity_filter`: critical|high|medium|low|all (default: all)
 - `include_staged`: Include staged changes in the review (default: true)
 - `include_unstaged`: Include uncommitted changes in the review (default: true)
 - `focus_on`: Specific aspects to focus on
 - `temperature`: Temperature for response (default: 0.2)
-- `thinking_mode`: minimal|low|medium|high|max (default: medium, Gemini only)
+- `thinking_mode`: minimal|low|medium|high|max (default: medium; applied when supported by the selected provider)
 - `use_assistant_model`: Whether to use expert validation phase (default: true, set to false to use Claude only)
 - `continuation_id`: Continue previous validation discussions
 

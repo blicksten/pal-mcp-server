@@ -1,6 +1,8 @@
 # AI-to-AI Conversation Threading
 
-This server enables **true AI collaboration** between Claude and multiple AI models (Gemini, O3), where they can coordinate and question each other's approaches for enhanced problem-solving and analysis.
+This server enables **multi-model collaboration** between the calling agent and
+configured Anthropic, OpenAI, Gemini, and other provider models. They can
+question each other's approaches and build on shared conversation context.
 
 ## How It Works
 
@@ -50,9 +52,10 @@ This server enables **true AI collaboration** between Claude and multiple AI mod
 ## Technical Configuration
 
 **Conversation Management:**
-- Up to 10 exchanges per conversation (configurable via `MAX_CONVERSATION_TURNS`)
-- 3-hour expiry (configurable via `CONVERSATION_TIMEOUT_HOURS`)
+- Up to 50 retained messages by default (configurable via `MAX_CONVERSATION_TURNS`)
+- 3-hour inactivity expiry by default (configurable via `CONVERSATION_TIMEOUT_HOURS`)
 - Thread-safe with in-memory persistence across all tools
+- Process-local storage: threads disappear when PAL restarts
 - **Image context preservation** - Images and visual references are maintained across conversation turns and tool switches
 
 ## Cross-Tool & Cross-Model Continuation Example

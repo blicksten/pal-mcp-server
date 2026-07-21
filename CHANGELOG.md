@@ -2,6 +2,33 @@
 
 <!-- version list -->
 
+## Unreleased - Release Candidate
+
+### Added
+
+- Native Anthropic Messages API support in the existing PAL server, including
+  Claude routing, thinking controls, restrictions, and refusal handling.
+- Current native GPT-5.6 and Claude Fable 5 catalogue entries.
+
+### Fixed
+
+- Expert-gate parsing, timeouts, fail-closed behavior, workflow isolation,
+  continuation reconstruction, ThinkDeep file context, and MCP simulator
+  lifecycle/UTF-8/Windows behavior.
+- Structured gate output, expert token-usage integrity signalling, open-defect
+  filtering, and per-request expert deadlines.
+- OpenAI Responses API output-token parameter and GPT-5 cassette matching.
+- Restored provider-neutral JSONL usage/cost export through one shared model
+  call boundary covering simple tools, retries, consensus, and workflow expert
+  analysis. The export is opt-in via `PAL_COST_LOG_PATH` and records no content.
+
+### Documentation
+
+- Audited the documentation surface and added a
+  [detailed release-candidate change record](docs/release-candidate.md).
+
+No remote publication has been performed for this release candidate.
+
 ## v9.8.2 (2025-12-15)
 
 ### Bug Fixes

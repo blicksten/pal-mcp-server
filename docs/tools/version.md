@@ -57,7 +57,7 @@ The tool provides:
 
 ⚙️ Configuration:
 • Default Model: auto
-• Providers: Google ✅, OpenAI ✅, Custom ✅
+• Providers: Google ✅, OpenAI ✅, Anthropic ✅, Custom ✅
 • Conversation Memory: Active ✅
 • Web Search: Enabled
 

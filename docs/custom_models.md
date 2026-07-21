@@ -21,7 +21,7 @@ This guide covers setting up multiple AI model providers including OpenRouter, c
 - **Private/enterprise APIs** that use OpenAI-compatible format
 - **Cost control** with local hardware
 
-**Use native APIs (Gemini/OpenAI) when you want:**
+**Use native APIs (Anthropic/OpenAI/Gemini) when you want:**
 - Direct access to specific providers without intermediary
 - Potentially lower latency and costs
 - Access to the latest model features immediately upon release
@@ -38,6 +38,7 @@ This guide covers setting up multiple AI model providers including OpenRouter, c
 PAL ships multiple registries:
 
 - `conf/openai_models.json` – native OpenAI catalogue (override with `OPENAI_MODELS_CONFIG_PATH`)
+- `conf/anthropic_models.json` – native Anthropic catalogue (`ANTHROPIC_MODELS_CONFIG_PATH`)
 - `conf/gemini_models.json` – native Google Gemini catalogue (`GEMINI_MODELS_CONFIG_PATH`)
 - `conf/xai_models.json` – native X.AI / GROK catalogue (`XAI_MODELS_CONFIG_PATH`)
 - `conf/openrouter_models.json` – OpenRouter catalogue (`OPENROUTER_MODELS_CONFIG_PATH`)
@@ -48,7 +49,9 @@ Copy whichever file you need into your project (or point the corresponding `*_MO
 
 ### OpenRouter Models (Cloud)
 
-The curated defaults in `conf/openrouter_models.json` include popular entries such as:
+The bundled `conf/openrouter_models.json` is a compatibility snapshot, not a
+claim about every model currently available from OpenRouter. Its curated
+entries include:
 
 | Alias | Canonical Model | Highlights |
 |-------|-----------------|------------|
@@ -61,7 +64,7 @@ The curated defaults in `conf/openrouter_models.json` include popular entries su
 | `llama3` | `meta-llama/llama-3-70b` | Large open-weight text model |
 | `deepseek-r1` | `deepseek/deepseek-r1-0528` | DeepSeek reasoning model |
 | `perplexity` | `perplexity/llama-3-sonar-large-32k-online` | Search-augmented model |
-| `gpt5.2`, `gpt-5.2`, `5.2` | `openai/gpt-5.2` | Flagship GPT-5.2 with reasoning and vision |
+| `gpt5.2`, `gpt-5.2`, `5.2` | `openai/gpt-5.2` | Prior-generation GPT-5.2 with reasoning and vision |
 | `gpt5.1-codex`, `codex-5.1` | `openai/gpt-5.1-codex` | Agentic coding specialization (Responses API) |
 | `codex-mini`, `gpt5.1-codex-mini` | `openai/gpt-5.1-codex-mini` | Cost-efficient Codex variant with streaming |
 
@@ -73,25 +76,37 @@ Consult the JSON file for the full list, aliases, and capability flags. Add new 
 |-------|-------------------|------|
 | `local-llama`, `local` | `llama3.2` | Requires `CUSTOM_API_URL` configured |
 
-View the baseline OpenRouter catalogue in [`conf/openrouter_models.json`](conf/openrouter_models.json) and populate [`conf/custom_models.json`](conf/custom_models.json) with your local models.
+View the baseline OpenRouter catalogue in
+[`conf/openrouter_models.json`](../conf/openrouter_models.json) and populate
+[`conf/custom_models.json`](../conf/custom_models.json) with your local models.
 
-Native catalogues (`conf/openai_models.json`, `conf/gemini_models.json`, `conf/xai_models.json`, `conf/dial_models.json`) follow the same schema. Updating those files lets you:
+Native catalogues (`conf/openai_models.json`, `conf/anthropic_models.json`,
+`conf/gemini_models.json`, `conf/xai_models.json`,
+`conf/dial_models.json`) follow the same schema. Updating those files lets you:
 
 - Expose new aliases (e.g., map `enterprise-pro` to `gpt-5.2-pro`)
 - Advertise support for JSON mode or vision if the upstream provider adds it
 - Adjust token limits when providers increase context windows
 
-### Latest OpenAI releases
+### Current native OpenAI catalogue
 
-OpenAI's November 13, 2025 drop introduced `gpt-5.1-codex` and `gpt-5.1-codex-mini`, while the flagship base model is now `gpt-5.2`. All of these ship in `conf/openai_models.json`:
+The current native OpenAI catalogue starts with the GPT-5.6 family. Earlier GPT-5.2 and Codex entries remain available for compatibility and explicit deployment allowlists:
+
+These entries were reviewed against OpenAI's
+[official model catalogue](https://developers.openai.com/api/docs/models) and
+[latest-model guide](https://developers.openai.com/api/docs/guides/latest-model)
+on 2026-07-21. Actual access remains account- and project-dependent.
 
 | Model | Highlights | Notes |
 |-------|------------|-------|
+| `gpt-5.6-sol` | 1.05M context, 128K output, multimodal input, reasoning efforts through `max` | Frontier tier; alias `gpt-5.6`; Responses API |
+| `gpt-5.6-terra` | Same context/output envelope with balanced price and capability | Default balanced OpenAI routing target |
+| `gpt-5.6-luna` | Same context/output envelope optimized for high-volume workloads | Default fast OpenAI routing target |
 | `gpt-5.2` | 400K context, 128K output, multimodal IO, configurable reasoning effort | Streaming enabled; use for balanced agent/coding flows |
 | `gpt-5.1-codex` | Responses-only agentic coding version of GPT-5.1 | Streaming disabled; `use_openai_response_api=true`; `allow_code_generation=true` |
 | `gpt-5.1-codex-mini` | Cost-efficient Codex variant | Streaming enabled, retains 400K context and code-generation flag |
 
-These entries include pricing-friendly aliases (`gpt5.2`, `codex-5.1`, `codex-mini`) plus updated capability flags (`supports_extended_thinking`, `allow_code_generation`). Copy the manifest if you operate custom deployment names so downstream providers inherit the same metadata.
+These entries include role-oriented aliases (`sol`, `terra`, `luna`) and compatibility aliases (`gpt5.2`, `codex-5.1`, `codex-mini`) plus capability flags such as `supports_extended_thinking` and `allow_code_generation`. Copy the manifest if you operate custom deployment names so downstream providers inherit the same metadata.
 
 Because providers load the manifests on import, you can tweak capabilities without touching Python. Restart the server after editing the JSON files so changes are picked up.
 

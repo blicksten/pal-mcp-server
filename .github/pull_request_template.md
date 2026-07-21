@@ -48,7 +48,7 @@ Please provide a clear and concise description of what this PR does.
 ### Run all linting and tests (required):
 ```bash
 # Activate virtual environment first
-source venv/bin/activate
+source .pal_venv/bin/activate
 
 # Run comprehensive code quality checks (recommended)
 ./code_quality_checks.sh
@@ -72,7 +72,7 @@ Fixes #(issue number)
 ## Checklist
 
 - [ ] PR title follows the format guidelines above
-- [ ] **Activated venv and ran code quality checks: `source venv/bin/activate && ./code_quality_checks.sh`**
+- [ ] **Activated venv and ran code quality checks: `source .pal_venv/bin/activate && ./code_quality_checks.sh`**
 - [ ] Self-review completed
 - [ ] **Tests added for ALL changes** (see Testing section above)
 - [ ] Documentation updated as needed

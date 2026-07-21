@@ -44,7 +44,7 @@ async def test_with_recording(monkeypatch):
     result = await chat_tool.execute({"prompt": "2+2?", "model": "o3-pro"})
 ```
 
-For manual setup, see `test_o3_pro_output_text_fix.py`.
+For manual setup, see `tests/test_o3_pro_output_text_fix.py`.
 
 ## Automatic PII Sanitization
 

@@ -27,6 +27,11 @@ Simulator tests replicate real-world Claude CLI interactions with the standalone
 - Multi-turn conversations across tools
 - Log output validation
 
+The harness uses the official MCP stdio client and keeps the session open until
+each tool result arrives. This is required for process-local continuation state.
+It discovers `.pal_venv` first and supports both POSIX `bin/python` and
+Windows `Scripts/python.exe` layouts.
+
 **Important**: Simulator tests require `LOG_LEVEL=DEBUG` in your `.env` file to validate detailed execution logs.
 
 #### Monitoring Logs During Tests
@@ -130,7 +135,7 @@ Validate real-world usage scenarios by simulating actual Claude prompts:
 - **File deduplication**: Efficient handling of repeated file references
 - **Model selection**: Proper routing to configured providers
 - **Token allocation**: Context window management in practice
-- **Redis validation**: Conversation persistence and retrieval
+- **Conversation validation**: Process-local persistence and retrieval across a long-lived MCP session
 
 ## Contributing
 

@@ -69,9 +69,9 @@ Test generation excels with extended reasoning models like Gemini Pro or O3, whi
 
 **Initial Configuration (used in step 1):**
 - `prompt`: Description of what to test, testing objectives, and specific scope/focus areas (required)
-- `model`: auto|pro|flash|flash-2.0|flashlite|o3|o3-mini|o4-mini|gpt4.1|gpt5.2|gpt5.1-codex|gpt5.1-codex-mini|gpt5|gpt5-mini|gpt5-nano (default: server default)
+- `model`: `auto`, any model reported by `listmodels`, or a configured alias such as `gpt-5.6`, `fable`, `sonnet`, `pro`, or `flash` (default: server default)
 - `test_examples`: Optional existing test files or directories to use as style/pattern reference (absolute paths)
-- `thinking_mode`: minimal|low|medium|high|max (default: medium, Gemini only)
+- `thinking_mode`: minimal|low|medium|high|max (default: medium; applied when supported by the selected provider)
 - `use_assistant_model`: Whether to use expert test generation phase (default: true, set to false to use Claude only)
 
 ## Usage Examples

@@ -31,6 +31,7 @@ from mcp.types import TextContent
 from config import TEMPERATURE_ANALYTICAL
 from systemprompts import CONSENSUS_PROMPT
 from tools.shared.base_models import ConsolidatedFindings, WorkflowRequest
+from tools.shared.model_call import call_model
 from utils.conversation_memory import MAX_CONVERSATION_TURNS, create_thread, get_thread
 
 from .workflow.base import WorkflowTool
@@ -698,8 +699,9 @@ of the evidence, even when it strongly points in one direction.""",
 
             # Call the model with validated temperature
             # Run synchronous provider call in a thread to avoid blocking the asyncio event loop
-            response = await asyncio.to_thread(
-                provider.generate_content,
+            response = await call_model(
+                provider,
+                tool_name=self.get_name(),
                 prompt=prompt,
                 model_name=model_name,
                 system_prompt=system_prompt,

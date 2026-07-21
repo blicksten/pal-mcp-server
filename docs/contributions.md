@@ -65,7 +65,7 @@ This script automatically runs:
 - Ruff linting with auto-fix
 - Black code formatting
 - Import sorting with isort
-- Complete unit test suite (361 tests)
+- Complete default unit test suite
 - Verification that all checks pass 100%
 
 **Manual commands** (if you prefer to run individually):

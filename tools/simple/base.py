@@ -12,13 +12,13 @@ and inherit all the conversation, file processing, and model handling
 capabilities from BaseTool.
 """
 
-import asyncio
 from abc import abstractmethod
 from typing import Any, Optional
 
 from tools.shared.base_models import ToolRequest
 from tools.shared.base_tool import BaseTool
 from tools.shared.exceptions import ToolExecutionError
+from tools.shared.model_call import call_model
 from tools.shared.schema_builders import SchemaBuilder
 
 
@@ -444,8 +444,9 @@ class SimpleTool(BaseTool):
 
             # Generate content with provider abstraction
             # Run synchronous provider call in a thread to avoid blocking the asyncio event loop
-            model_response = await asyncio.to_thread(
-                provider.generate_content,
+            model_response = await call_model(
+                provider,
+                tool_name=self.get_name(),
                 prompt=prompt,
                 model_name=self._current_model_name,
                 system_prompt=system_prompt,
@@ -502,8 +503,9 @@ class SimpleTool(BaseTool):
                         retry_prompt = f"{original_prompt}\n\nIMPORTANT: Please provide a substantive response. If you cannot respond to the above request, please explain why and suggest alternatives."
 
                         try:
-                            retry_response = await asyncio.to_thread(
-                                provider.generate_content,
+                            retry_response = await call_model(
+                                provider,
+                                tool_name=self.get_name(),
                                 prompt=retry_prompt,
                                 model_name=self._current_model_name,
                                 system_prompt=system_prompt,
@@ -567,22 +569,6 @@ class SimpleTool(BaseTool):
                             content=f"Response blocked or incomplete. Finish reason: {finish_reason}",
                             content_type="text",
                         )
-
-            # Log cost event to shared JSONL (fire-and-forget)
-            if model_response is not None and model_response.usage:
-                try:
-                    from tools.shared.cost_writer import log_pal_cost
-
-                    usage = model_response.usage
-                    log_pal_cost(
-                        model=model_response.model_name or self._current_model_name or "",
-                        input_tokens=usage.get("input_tokens", 0),
-                        output_tokens=usage.get("output_tokens", 0),
-                        total_tokens=usage.get("total_tokens", 0),
-                        tool_name=self.get_name(),
-                    )
-                except Exception:
-                    pass  # Never break tool execution for cost logging
 
             # Add usage metadata to ToolOutput for transparency
             if model_response is not None and model_response.usage and tool_output.metadata is not None:

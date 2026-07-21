@@ -62,9 +62,9 @@ def test_external_completed_must_call_expert(tool: CodeReviewTool) -> None:
     req = _make_request(validation_type="external", next_step_required=False)
     consolidated = MagicMock(findings=[], files_checked=set(), relevant_files=set())
 
-    assert tool.should_skip_expert_analysis(req, consolidated) is False, (
-        "external + completed review MUST exercise the expert call; got skip=True"
-    )
+    assert (
+        tool.should_skip_expert_analysis(req, consolidated) is False
+    ), "external + completed review MUST exercise the expert call; got skip=True"
 
 
 def test_external_in_progress_must_call_expert(tool: CodeReviewTool) -> None:
@@ -75,9 +75,9 @@ def test_external_in_progress_must_call_expert(tool: CodeReviewTool) -> None:
     req = _make_request(validation_type="external", next_step_required=True)
     consolidated = MagicMock(findings=[], files_checked=set(), relevant_files=set())
 
-    assert tool.should_skip_expert_analysis(req, consolidated) is False, (
-        "external + in-progress review MUST exercise the expert call; got skip=True"
-    )
+    assert (
+        tool.should_skip_expert_analysis(req, consolidated) is False
+    ), "external + in-progress review MUST exercise the expert call; got skip=True"
 
 
 def test_external_continuation_must_call_expert(tool: CodeReviewTool) -> None:
@@ -93,9 +93,9 @@ def test_external_continuation_must_call_expert(tool: CodeReviewTool) -> None:
     )
     consolidated = MagicMock(findings=[], files_checked=set(), relevant_files=set())
 
-    assert tool.should_skip_expert_analysis(req, consolidated) is False, (
-        "external continuation MUST always call expert; got skip=True"
-    )
+    assert (
+        tool.should_skip_expert_analysis(req, consolidated) is False
+    ), "external continuation MUST always call expert; got skip=True"
 
 
 def test_internal_completed_correctly_skips_expert(tool: CodeReviewTool) -> None:
@@ -108,9 +108,9 @@ def test_internal_completed_correctly_skips_expert(tool: CodeReviewTool) -> None
     req = _make_request(validation_type="internal", next_step_required=False)
     consolidated = MagicMock(findings=[], files_checked=set(), relevant_files=set())
 
-    assert tool.should_skip_expert_analysis(req, consolidated) is True, (
-        "internal + completed review SHOULD skip expert (documented behaviour); predicate reversal detected"
-    )
+    assert (
+        tool.should_skip_expert_analysis(req, consolidated) is True
+    ), "internal + completed review SHOULD skip expert (documented behaviour); predicate reversal detected"
 
 
 def test_default_validation_type_is_external(tool: CodeReviewTool) -> None:

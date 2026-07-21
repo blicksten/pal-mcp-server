@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-HTTP Transport Recorder for O3-Pro Testing
+HTTP Transport Recorder for Provider Integration Testing
 
 Custom httpx transport solution that replaces respx for recording/replaying
 HTTP interactions. Provides full control over the recording process without
@@ -292,9 +292,9 @@ class ReplayTransport(httpx.MockTransport):
     def _get_request_signature(self, request: httpx.Request) -> str:
         """Generate signature for request matching.
 
-        Uses semantic matching for o3 models to avoid cassette breaks from prompt changes.
-        For o3 models, matches on model name and user prompt only, ignoring system prompts
-        that may change between code versions.
+        Uses semantic matching for o3 and GPT-5 models to avoid cassette breaks from
+        prompt changes. Matches on the model, stable request parameters, and the user's
+        actual question while ignoring internal prompts that may change between versions.
         """
         # Use method, path, and content hash for matching
         content = request.content
@@ -311,8 +311,8 @@ class ReplayTransport(httpx.MockTransport):
             if content_str.strip():
                 content_dict = json.loads(content_str)
 
-                # For o3 models, use semantic matching to avoid cassette breaks
-                if self._is_o3_model_request(content_dict):
+                # Prompt-heavy model requests use stable semantic fields for matching.
+                if self._uses_semantic_matching(content_dict):
                     # Extract only the essential fields for matching
                     semantic_dict = self._extract_semantic_fields(content_dict)
                     content_str = json.dumps(semantic_dict, sort_keys=True)
@@ -332,42 +332,70 @@ class ReplayTransport(httpx.MockTransport):
         model = content_dict.get("model", "")
         return model.startswith("o3")
 
+    def _uses_semantic_matching(self, content_dict: dict) -> bool:
+        """Return whether volatile internal prompts should be ignored for matching."""
+        model = content_dict.get("model", "")
+        return self._is_o3_model_request(content_dict) or model.startswith("gpt-5")
+
     def _extract_semantic_fields(self, content_dict: dict) -> dict:
         """Extract only semantic fields for matching, ignoring volatile prompts.
 
-        For o3 models, we want to match on:
+        We want to match on:
         - Model name
         - User's actual question (last user message)
-        - Core parameters (temperature, reasoning effort)
+        - Core model parameters (temperature or reasoning effort)
 
         We ignore:
         - System prompts (change frequently with code updates)
         - Conversation memory instructions (change with features)
         """
-        semantic = {
-            "model": content_dict.get("model"),
-            "reasoning": content_dict.get("reasoning"),
-        }
+        model = content_dict.get("model")
+        semantic = {"model": model}
+        if self._is_o3_model_request(content_dict):
+            semantic["reasoning"] = content_dict.get("reasoning")
+        else:
+            semantic["temperature"] = content_dict.get("temperature")
+            semantic["stream"] = content_dict.get("stream")
 
-        # Extract only the last user message (actual user question)
+        last_text = ""
+
+        # Responses API shape used by o3 models.
         input_messages = content_dict.get("input", [])
         if input_messages:
-            # Get the last user message content
-            last_msg = input_messages[-1]
-            if isinstance(last_msg, dict) and last_msg.get("role") == "user":
+            for last_msg in reversed(input_messages):
+                if not isinstance(last_msg, dict) or last_msg.get("role") != "user":
+                    continue
                 content = last_msg.get("content", [])
-                if isinstance(content, list) and len(content) > 0:
-                    # Extract just the text from the last message
-                    last_text = content[-1].get("text", "")
-                    # Only include the actual question, not the system instructions
-                    if "=== USER REQUEST ===" in last_text:
-                        # Extract just the user question
-                        parts = last_text.split("=== USER REQUEST ===")
-                        if len(parts) > 1:
-                            user_question = parts[1].split("=== END REQUEST ===")[0].strip()
-                            semantic["user_question"] = user_question
-                    else:
-                        semantic["user_question"] = last_text
+                if isinstance(content, list) and content:
+                    last_part = content[-1]
+                    if isinstance(last_part, dict):
+                        last_text = last_part.get("text", "")
+                    elif isinstance(last_part, str):
+                        last_text = last_part
+                elif isinstance(content, str):
+                    last_text = content
+                break
+
+        # Chat Completions API shape used by GPT-5 cassettes.
+        if not last_text:
+            for last_msg in reversed(content_dict.get("messages", [])):
+                if not isinstance(last_msg, dict) or last_msg.get("role") != "user":
+                    continue
+                content = last_msg.get("content", "")
+                if isinstance(content, str):
+                    last_text = content
+                elif isinstance(content, list):
+                    text_parts = [part.get("text", "") for part in content if isinstance(part, dict)]
+                    last_text = "\n".join(part for part in text_parts if part)
+                break
+
+        if "=== USER REQUEST ===" in last_text:
+            # Continuations may contain an older request in their conversation history;
+            # the final marked block is the current user's request.
+            request_text = last_text.rsplit("=== USER REQUEST ===", 1)[1]
+            semantic["user_question"] = request_text.split("=== END REQUEST ===", 1)[0].strip()
+        else:
+            semantic["user_question"] = last_text
 
         return semantic
 
@@ -379,8 +407,8 @@ class ReplayTransport(httpx.MockTransport):
         # Hash the saved content
         content = saved_request.get("content", "")
         if isinstance(content, dict):
-            # Apply same semantic matching for o3 models
-            if self._is_o3_model_request(content):
+            # Apply the same semantic matching used for live requests.
+            if self._uses_semantic_matching(content):
                 content = self._extract_semantic_fields(content)
             content_str = json.dumps(content, sort_keys=True)
         else:

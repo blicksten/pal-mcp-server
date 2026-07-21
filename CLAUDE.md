@@ -10,7 +10,7 @@ Before making any changes or submitting PRs, always run the comprehensive qualit
 
 ```bash
 # Activate virtual environment first
-source venv/bin/activate
+source .pal_venv/bin/activate
 
 # Run all quality checks (linting, formatting, tests)
 ./code_quality_checks.sh
@@ -313,7 +313,7 @@ isort --check-only .
 
 ### Environment Requirements
 
-- Python 3.9+ with virtual environment
+- Python 3.10+ with virtual environment (3.12 recommended)
 - All dependencies from `requirements.txt` installed
 - Proper API keys configured in `.env` file
 

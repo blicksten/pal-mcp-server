@@ -39,11 +39,12 @@ A straightforward rubric that mirrors typical provider tiers:
 
 | Intelligence | Guidance                                                                                  |
 |--------------|-------------------------------------------------------------------------------------------|
-| 18–19 | Frontier reasoning models (Gemini 3.0 Pro, Gemini 2.5 Pro, GPT‑5.1 Codex, GPT‑5.2 Pro, GPT‑5.2, GPT‑5) |
-| 15–17 | Strong general models with large context (O3 Pro, DeepSeek R1)                            |
-| 12–14 | Balanced assistants (Claude Opus/Sonnet, Mistral Large)                                   |
-| 9–11  | Fast distillations (Gemini Flash, GPT-5 Mini, Mistral medium)                             |
-| 6–8   | Local or efficiency-focused models (Llama 3 70B, Claude Haiku)                            |
+| 20    | Highest-capability frontier tier (for example GPT‑5.6 Sol, Claude Fable 5, Claude Opus 4.8) |
+| 18–19 | Frontier/balanced reasoning tiers (for example GPT‑5.6 Terra, Claude Sonnet 5, current Gemini Pro) |
+| 15–17 | Strong general or efficient frontier models (for example GPT‑5.6 Luna, O3 Pro, DeepSeek R1) |
+| 12–14 | Balanced and fast assistants (for example Claude Haiku 4.5, Mistral Large)                 |
+| 9–11  | Compact or cost-focused models (for example Gemini Flash, GPT-5 Mini)                      |
+| 6–8   | Local or older efficiency-focused models (for example Llama 3 70B)                        |
 | ≤5    | Experimental/lightweight models                                                           |
 
 Record the reasoning for your scores so future updates stay consistent.

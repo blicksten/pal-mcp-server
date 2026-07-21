@@ -115,9 +115,11 @@ class OpenAIModelProvider(RegistryBackedProviderMixin, OpenAICompatibleProvider)
 
         if category == ToolModelCategory.EXTENDED_REASONING:
             # Prefer models with extended thinking support
-            # GPT-5.1 Codex first for coding tasks
+            # GPT-5.6 Sol is the frontier tier for complex reasoning and coding.
             preferred = find_first(
                 [
+                    "gpt-5.6-sol",
+                    "gpt-5.6-terra",
                     "gpt-5.1-codex",
                     "gpt-5.2",
                     "gpt-5-codex",
@@ -131,9 +133,11 @@ class OpenAIModelProvider(RegistryBackedProviderMixin, OpenAICompatibleProvider)
 
         elif category == ToolModelCategory.FAST_RESPONSE:
             # Prefer fast, cost-efficient models
-            # GPT-5.2 models for speed, GPT-5.1-Codex after (premium pricing but cached)
+            # GPT-5.6 Luna is the current efficient high-volume tier.
             preferred = find_first(
                 [
+                    "gpt-5.6-luna",
+                    "gpt-5.6-terra",
                     "gpt-5.2",
                     "gpt-5.1-codex-mini",
                     "gpt-5",
@@ -147,9 +151,12 @@ class OpenAIModelProvider(RegistryBackedProviderMixin, OpenAICompatibleProvider)
 
         else:  # BALANCED or default
             # Prefer balanced performance/cost models
-            # Include GPT-5.2 family for latest capabilities
+            # GPT-5.6 Terra is the current balanced tier.
             preferred = find_first(
                 [
+                    "gpt-5.6-terra",
+                    "gpt-5.6-sol",
+                    "gpt-5.6-luna",
                     "gpt-5.2",
                     "gpt-5.1-codex",
                     "gpt-5",

@@ -7,6 +7,7 @@ import pytest
 from providers.anthropic import AnthropicModelProvider
 from providers.registry import ModelProviderRegistry
 from providers.shared import ModelResponse, ProviderType
+from tools.models import ToolModelCategory
 
 
 @pytest.fixture(autouse=True)
@@ -24,6 +25,7 @@ def anthropic_response(model):
         content=[SimpleNamespace(type="text", text="Claude response")],
         model=model,
         stop_reason="end_turn",
+        stop_details=None,
         stop_sequence=None,
         usage=SimpleNamespace(
             input_tokens=11,
@@ -41,12 +43,27 @@ def test_capabilities_and_aliases():
     assert provider.validate_model_name("opus")
     assert provider.validate_model_name("sonnet")
     assert provider.validate_model_name("haiku")
+    assert provider.validate_model_name("fable")
 
     opus = provider.get_capabilities("opus")
     assert opus.model_name == "claude-opus-4-8"
     assert opus.provider == ProviderType.ANTHROPIC
     assert opus.context_window == 1_000_000
     assert not opus.supports_temperature
+
+    fable = provider.get_capabilities("fable")
+    assert fable.model_name == "claude-fable-5"
+    assert fable.context_window == 1_000_000
+    assert fable.max_output_tokens == 128_000
+
+
+def test_current_anthropic_model_preferences():
+    provider = AnthropicModelProvider(api_key="test-key")
+    models = provider.list_models(include_aliases=False, respect_restrictions=False)
+
+    assert provider.get_preferred_model(ToolModelCategory.EXTENDED_REASONING, models) == "claude-fable-5"
+    assert provider.get_preferred_model(ToolModelCategory.BALANCED, models) == "claude-sonnet-5"
+    assert provider.get_preferred_model(ToolModelCategory.FAST_RESPONSE, models) == "claude-haiku-4-5-20251001"
 
 
 @patch("providers.anthropic.Anthropic")
@@ -124,6 +141,52 @@ def test_sonnet_5_uses_implicit_adaptive_thinking(anthropic_class):
     assert "thinking" not in request
     assert "temperature" not in request
     assert request["output_config"] == {"effort": "medium"}
+
+
+@patch("providers.anthropic.Anthropic")
+def test_fable_5_uses_implicit_adaptive_thinking(anthropic_class):
+    client = Mock()
+    client.messages.create.return_value = anthropic_response("claude-fable-5")
+    anthropic_class.return_value = client
+    provider = AnthropicModelProvider(api_key="test-key")
+
+    provider.generate_content(
+        prompt="Review this change",
+        model_name="fable",
+        temperature=0.7,
+        max_output_tokens=4096,
+        thinking_mode="max",
+    )
+
+    request = client.messages.create.call_args.kwargs
+    assert request["model"] == "claude-fable-5"
+    assert "thinking" not in request
+    assert "temperature" not in request
+    assert request["output_config"] == {"effort": "max"}
+
+
+@patch("providers.anthropic.Anthropic")
+def test_fable_refusal_is_explicit_and_not_retried(anthropic_class):
+    client = Mock()
+    client.messages.create.return_value = SimpleNamespace(
+        content=[],
+        model="claude-fable-5",
+        stop_reason="refusal",
+        stop_details=SimpleNamespace(category="cyber", explanation="Request declined"),
+        stop_sequence=None,
+        usage=SimpleNamespace(input_tokens=11, output_tokens=0),
+    )
+    anthropic_class.return_value = client
+    provider = AnthropicModelProvider(api_key="test-key")
+
+    with pytest.raises(RuntimeError, match="refused the request.*cyber.*Request declined"):
+        provider.generate_content(
+            prompt="Review this change",
+            model_name="fable",
+            max_output_tokens=4096,
+        )
+
+    client.messages.create.assert_called_once()
 
 
 @patch("providers.anthropic.Anthropic")

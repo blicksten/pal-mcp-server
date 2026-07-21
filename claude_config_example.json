@@ -2,6 +2,7 @@
   "comment": "Example Claude Desktop configuration for PAL MCP Server",
   "comment2": "Run './run-server.sh -c' to get the exact configuration for your system",
   "comment3": "For platform-specific examples, see the examples/ directory",
+  "comment4": "Keep provider keys in a gitignored .env, process environment, or client secret store; never commit them here",
   "mcpServers": {
     "pal": {
       "command": "/path/to/pal-mcp-server/.pal_venv/bin/python",

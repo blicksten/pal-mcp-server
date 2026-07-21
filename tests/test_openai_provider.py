@@ -53,6 +53,9 @@ class TestOpenAIProvider:
         assert provider.validate_model_name("gpt-5.2") is True
         assert provider.validate_model_name("gpt-5.1-codex") is True
         assert provider.validate_model_name("gpt-5.1-codex-mini") is True
+        assert provider.validate_model_name("gpt-5.6-sol") is True
+        assert provider.validate_model_name("gpt-5.6-terra") is True
+        assert provider.validate_model_name("gpt-5.6-luna") is True
 
         # Test valid aliases
         assert provider.validate_model_name("mini") is True
@@ -66,6 +69,10 @@ class TestOpenAIProvider:
         assert provider.validate_model_name("gpt5.1") is True
         assert provider.validate_model_name("gpt5.1-codex") is True
         assert provider.validate_model_name("codex-mini") is True
+        assert provider.validate_model_name("gpt-5.6") is True
+        assert provider.validate_model_name("sol") is True
+        assert provider.validate_model_name("terra") is True
+        assert provider.validate_model_name("luna") is True
 
         # Test invalid model
         assert provider.validate_model_name("invalid-model") is False
@@ -88,6 +95,10 @@ class TestOpenAIProvider:
         assert provider._resolve_model_name("gpt5.1") == "gpt-5.2"
         assert provider._resolve_model_name("gpt5.1-codex") == "gpt-5.1-codex"
         assert provider._resolve_model_name("codex-mini") == "gpt-5.1-codex-mini"
+        assert provider._resolve_model_name("gpt-5.6") == "gpt-5.6-sol"
+        assert provider._resolve_model_name("sol") == "gpt-5.6-sol"
+        assert provider._resolve_model_name("terra") == "gpt-5.6-terra"
+        assert provider._resolve_model_name("luna") == "gpt-5.6-luna"
 
         # Test full name passthrough
         assert provider._resolve_model_name("o3") == "o3"
@@ -171,6 +182,23 @@ class TestOpenAIProvider:
         assert capabilities.supports_function_calling is True
         assert capabilities.supports_json_mode is True
         assert capabilities.allow_code_generation is True
+
+    def test_get_capabilities_gpt56_family(self):
+        """GPT-5.6 entries expose the documented current limits and routing."""
+        provider = OpenAIModelProvider("test-key")
+
+        sol = provider.get_capabilities("gpt-5.6")
+        terra = provider.get_capabilities("terra")
+        luna = provider.get_capabilities("luna")
+
+        assert sol.model_name == "gpt-5.6-sol"
+        assert sol.context_window == 1_050_000
+        assert sol.max_output_tokens == 128_000
+        assert sol.use_openai_response_api is True
+        assert sol.default_reasoning_effort == "high"
+        assert not sol.supports_temperature
+        assert terra.default_reasoning_effort == "medium"
+        assert luna.default_reasoning_effort == "low"
 
     def test_get_capabilities_gpt51_codex(self):
         """Test GPT-5.1 Codex is responses-only and non-streaming."""
@@ -359,6 +387,28 @@ class TestOpenAIProvider:
         assert result.content == "4"
         assert result.model_name == "o3-pro"
         assert result.metadata["endpoint"] == "responses"
+
+    @patch("providers.openai_compatible.OpenAI")
+    def test_gpt56_uses_responses_max_output_tokens(self, mock_openai_class):
+        """GPT-5.6 uses the current Responses API output-token parameter."""
+        mock_client = MagicMock()
+        mock_openai_class.return_value = mock_client
+        mock_response = MagicMock(output_text="review complete", model="gpt-5.6-sol", id="resp-test")
+        mock_client.responses.create.return_value = mock_response
+        provider = OpenAIModelProvider("test-key")
+
+        result = provider.generate_content(
+            prompt="Review this change",
+            model_name="gpt-5.6",
+            max_output_tokens=4096,
+        )
+
+        call_args = mock_client.responses.create.call_args.kwargs
+        assert call_args["model"] == "gpt-5.6-sol"
+        assert call_args["max_output_tokens"] == 4096
+        assert "max_completion_tokens" not in call_args
+        assert call_args["reasoning"] == {"effort": "high"}
+        assert result.content == "review complete"
 
     @patch("providers.openai_compatible.OpenAI")
     def test_non_o3_pro_uses_chat_completions(self, mock_openai_class):

@@ -5,11 +5,17 @@ Base Test Class for Communication Simulator Tests
 Provides common functionality and utilities for all simulator tests.
 """
 
+import asyncio
 import json
 import logging
 import os
 import subprocess
+import tempfile
+from datetime import timedelta
 from typing import Optional
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 from .log_utils import LogUtils
 
@@ -33,20 +39,11 @@ class BaseSimulatorTest:
         """Get the Python path for the virtual environment"""
         current_dir = os.getcwd()
 
-        # Try .venv first (modern convention)
-        venv_python = os.path.join(current_dir, ".venv", "bin", "python")
-        if os.path.exists(venv_python):
-            return venv_python
-
-        # Try venv as fallback
-        venv_python = os.path.join(current_dir, "venv", "bin", "python")
-        if os.path.exists(venv_python):
-            return venv_python
-
-        # Try .pal_venv as fallback
-        pal_venv_python = os.path.join(current_dir, ".pal_venv", "bin", "python")
-        if os.path.exists(pal_venv_python):
-            return pal_venv_python
+        executable_parts = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
+        for venv_dir in (".pal_venv", ".venv", "venv"):
+            venv_python = os.path.join(current_dir, venv_dir, *executable_parts)
+            if os.path.exists(venv_python):
+                return venv_python
 
         # Fallback to system python if venv doesn't exist
         self.logger.warning("Virtual environment not found, using system python")
@@ -127,62 +124,7 @@ class Calculator:
     def call_mcp_tool(self, tool_name: str, params: dict) -> tuple[Optional[str], Optional[str]]:
         """Call an MCP tool via standalone server"""
         try:
-            # Prepare the MCP initialization and tool call sequence
-            init_request = {
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {"tools": {}},
-                    "clientInfo": {"name": "communication-simulator", "version": "1.0.0"},
-                },
-            }
-
-            # Send initialized notification
-            initialized_notification = {"jsonrpc": "2.0", "method": "notifications/initialized"}
-
-            # Prepare the tool call request
-            tool_request = {
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "tools/call",
-                "params": {"name": tool_name, "arguments": params},
-            }  # Combine all messages
-            messages = [
-                json.dumps(init_request, ensure_ascii=False),
-                json.dumps(initialized_notification, ensure_ascii=False),
-                json.dumps(tool_request, ensure_ascii=False),
-            ]
-
-            # Join with newlines as MCP expects
-            input_data = "\n".join(messages) + "\n"
-
-            # Call the standalone MCP server directly
-            server_cmd = [self.python_path, "server.py"]
-
-            self.logger.debug(f"Calling MCP tool {tool_name} with proper initialization")
-
-            # Execute the command with proper handling for async responses
-            # For consensus tool and other long-running tools, we need to ensure
-            # the subprocess doesn't close prematurely
-            result = subprocess.run(
-                server_cmd,
-                input=input_data,
-                text=True,
-                capture_output=True,
-                timeout=3600,  # 1 hour timeout
-                check=False,  # Don't raise on non-zero exit code
-            )
-
-            if result.returncode != 0:
-                self.logger.error(f"Standalone server failed with return code {result.returncode}")
-                self.logger.error(f"Stderr: {result.stderr}")
-                # Still try to parse stdout as the response might have been written before the error
-                self.logger.debug(f"Attempting to parse stdout despite error: {result.stdout[:500]}")
-
-            # Parse the response - look for the tool call response
-            response_data = self._parse_mcp_response(result.stdout, expected_id=2)
+            response_data = asyncio.run(self._call_mcp_tool_async(tool_name, params))
             if not response_data:
                 return None, None
 
@@ -191,12 +133,50 @@ class Calculator:
 
             return response_data, continuation_id
 
-        except subprocess.TimeoutExpired:
+        except TimeoutError:
             self.logger.error(f"MCP tool call timed out after 1 hour: {tool_name}")
             return None, None
         except Exception as e:
             self.logger.error(f"MCP tool call failed: {e}")
             return None, None
+
+    def _get_stdio_server_parameters(self) -> StdioServerParameters:
+        """Build the UTF-8 stdio transport configuration for the local server."""
+        return StdioServerParameters(
+            command=self.python_path,
+            args=["server.py"],
+            cwd=os.getcwd(),
+            encoding="utf-8",
+        )
+
+    async def _call_mcp_tool_async(self, tool_name: str, params: dict) -> Optional[str]:
+        """Keep the MCP session open until a long-running tool returns."""
+        server_params = self._get_stdio_server_parameters()
+        with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as stderr_buffer:
+            try:
+                async with stdio_client(server_params, errlog=stderr_buffer) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as session:
+                        await session.initialize()
+                        result = await session.call_tool(
+                            tool_name,
+                            arguments=params,
+                            read_timeout_seconds=timedelta(hours=1),
+                        )
+
+                if result.isError:
+                    self.logger.error("MCP tool %s returned an error", tool_name)
+
+                for content in result.content:
+                    text = getattr(content, "text", None)
+                    if text is not None:
+                        return text
+                return None
+            except Exception:
+                stderr_buffer.seek(0)
+                stderr_text = stderr_buffer.read().strip()
+                if stderr_text:
+                    self.logger.error("Standalone server stderr: %s", stderr_text)
+                raise
 
     def _parse_mcp_response(self, stdout: str, expected_id: int = 2) -> Optional[str]:
         """Parse MCP JSON-RPC response from stdout"""

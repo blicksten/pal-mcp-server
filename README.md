@@ -127,8 +127,8 @@ and review into consideration to aid with its final pre-commit review.
 
 For best results when using [Claude Code](https://claude.ai/code):
 
-- **Sonnet 4.5** - All agentic work and orchestration
-- **Gemini 3.0 Pro** OR **GPT-5.2 / Pro** - Deep thinking, additional code reviews, debugging and validations, pre-commit analysis
+- **Claude Sonnet 5** - General agentic work and orchestration
+- **Claude Fable 5 / Opus 4.8** OR **GPT-5.6 Sol** - Deep reviews, debugging, validation, and pre-commit analysis
 </details>
 
 <details>
@@ -136,8 +136,8 @@ For best results when using [Claude Code](https://claude.ai/code):
 
 For best results when using [Codex CLI](https://developers.openai.com/codex/cli):
 
-- **GPT-5.2 Codex Medium** - All agentic work and orchestration
-- **Gemini 3.0 Pro** OR **GPT-5.2-Pro** - Deep thinking, additional code reviews, debugging and validations, pre-commit analysis
+- **GPT-5.6 Terra** - Balanced agentic work and orchestration
+- **GPT-5.6 Sol** OR **Claude Fable 5 / Opus 4.8** - Deep reviews, debugging, validation, and pre-commit analysis
 </details>
 
 ## Quick Start (5 minutes)
@@ -147,7 +147,7 @@ For best results when using [Codex CLI](https://developers.openai.com/codex/cli)
 **1. Get API Keys** (choose one or more):
 - **[OpenRouter](https://openrouter.ai/)** - Access multiple models with one API
 - **[Gemini](https://makersuite.google.com/app/apikey)** - Google's latest models
-- **[OpenAI](https://platform.openai.com/api-keys)** - O3, GPT-5 series
+- **[OpenAI](https://platform.openai.com/api-keys)** - GPT-5.6 and retained GPT-5/O-series models
 - **[Anthropic](https://console.anthropic.com/settings/keys)** - Native Claude models
 - **[Azure OpenAI](https://learn.microsoft.com/azure/ai-services/openai/)** - Enterprise deployments of GPT-4o, GPT-4.1, GPT-5 family
 - **[X.AI](https://console.x.ai/)** - Grok models
@@ -217,13 +217,18 @@ PAL activates any provider that has credentials in your `.env`. See `.env.exampl
 One PAL server can register OpenAI and Anthropic together; model names route each request to the matching provider.
 See the [native Anthropic provider guide](docs/anthropic.md) for Claude models, thinking modes, and secure configuration.
 
+This branch is a release candidate with native Anthropic support and workflow,
+transport, model-catalogue, and test hardening. See the
+[detailed change record](docs/release-candidate.md) for scope, rationale,
+verification, and the pre-push checklist.
+
 ## Core Tools
 
 > **Note:** Each tool comes with its own multi-step workflow, parameters, and descriptions that consume valuable context window space even when not in use. To optimize performance, some tools are disabled by default. See [Tool Configuration](#tool-configuration) below to enable them.
 
 **Collaboration & Planning** *(Enabled by default)*
 - **[`clink`](docs/tools/clink.md)** - Bridge requests to external AI CLIs (Gemini planner, codereviewer, etc.)
-- **[`chat`](docs/tools/chat.md)** - Brainstorm ideas, get second opinions, validate approaches. With capable models (GPT-5.2 Pro, Gemini 3.0 Pro), generates complete code / implementation
+- **[`chat`](docs/tools/chat.md)** - Brainstorm ideas, get second opinions, validate approaches. With capable models (GPT-5.6 Sol, Claude Fable 5), generates complete code / implementation
 - **[`thinkdeep`](docs/tools/thinkdeep.md)** - Extended reasoning, edge case analysis, alternative perspectives
 - **[`planner`](docs/tools/planner.md)** - Break down complex projects into structured, actionable plans
 - **[`consensus`](docs/tools/consensus.md)** - Get expert opinions from multiple AI models with stance steering
@@ -293,6 +298,7 @@ DISABLED_TOOLS=
         // API configuration
         "GEMINI_API_KEY": "your-gemini-key",
         "OPENAI_API_KEY": "your-openai-key",
+        "ANTHROPIC_API_KEY": "your-anthropic-key",
         "OPENROUTER_API_KEY": "your-openrouter-key",
 
         // Logging and performance
@@ -323,6 +329,8 @@ DISABLED_TOOLS=
 - Essential tools (`version`, `listmodels`) cannot be disabled
 - After changing tool configuration, restart your Claude session for changes to take effect
 - Each tool adds to context window usage, so only enable what you need
+- Set `PAL_COST_LOG_PATH` to an absolute path for optional provider-neutral
+  JSONL usage export; prompts and responses are never written to that file
 
 </details>
 
@@ -397,7 +405,7 @@ DISABLED_TOOLS=
 
 **Model Support**
 - **Multiple providers** - Gemini, OpenAI, Anthropic, Azure, X.AI, OpenRouter, DIAL, Ollama
-- **Latest models** - GPT-5, Gemini 3.0 Pro, O3, Grok-4, local Llama
+- **Current and compatible models** - GPT-5.6, Claude Fable 5 / Sonnet 5 / Opus 4.8, Gemini, O-series, Grok, and local models
 - **[Thinking modes](docs/advanced-usage.md#thinking-modes)** - Control reasoning depth vs cost
 - **Vision support** - Analyze images, diagrams, screenshots
 
@@ -437,8 +445,9 @@ DISABLED_TOOLS=
 - [Tools Reference](docs/tools/) - All tools with examples
 - [Advanced Usage](docs/advanced-usage.md) - Power user features
 - [Configuration](docs/configuration.md) - Environment variables, restrictions
-- [Adding Providers](docs/adding_providers.md) - Provider-specific setup (OpenAI, Azure, custom gateways)
+- [Adding Providers](docs/adding_providers.md) - Provider-specific setup (OpenAI, Anthropic, Azure, custom gateways)
 - [Native Anthropic Provider](docs/anthropic.md) - Direct Claude API setup, models, and thinking modes
+- [Release Candidate Changes](docs/release-candidate.md) - Exact fork scope, rationale, tests, and publication checklist
 - [Model Ranking Guide](docs/model_ranking.md) - How intelligence scores drive auto-mode suggestions
 
 **🔧 Setup & Support**

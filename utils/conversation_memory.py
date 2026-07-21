@@ -14,11 +14,8 @@ It uses in-memory storage that persists only within a single Python process.
     as separate subprocess invocations (each subprocess starts with empty memory).
 
     WORKING SCENARIO: Claude Desktop with persistent MCP server process
-    FAILING SCENARIO: Simulator tests calling server.py as individual subprocesses
-
-    Root cause of test failures: Each subprocess call loses the conversation
-    state from previous calls because memory is process-specific, not shared
-    across subprocess boundaries.
+    The communication simulator therefore keeps one official MCP stdio session
+    open across related calls instead of starting server.py once per request.
 
 ARCHITECTURE OVERVIEW:
 The MCP protocol is inherently stateless - each tool request is independent
@@ -47,9 +44,9 @@ Key Features:
 - NEWEST-FIRST FILE PRIORITIZATION - when the same file appears in multiple turns,
   references from newer turns take precedence over older ones. This ensures the
   most recent file context is preserved when token limits require exclusions.
-- Automatic turn limiting (20 turns max) to prevent runaway conversations
+- Automatic turn limiting (50 messages by default) to prevent runaway conversations
 - Context reconstruction for stateless request continuity
-- In-memory persistence with automatic expiration (3 hour TTL)
+- In-memory persistence with configurable automatic expiration (3-hour default TTL)
 - Thread-safe operations for concurrent access
 - Graceful degradation when storage is unavailable
 
