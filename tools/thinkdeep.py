@@ -259,6 +259,18 @@ class ThinkDeepTool(WorkflowTool):
         """Message for completion without expert analysis."""
         return "Deep thinking analysis complete with certain confidence. Proceed with implementation based on the analysis."
 
+    def should_include_files_in_expert_prompt(self) -> bool:
+        """Embed relevant_files content into the expert analysis prompt.
+
+        Without this override the mixin default (False) silently drops all
+        file content from the outbound expert prompt while the response
+        metadata still claims ``file_context: fully_embedded`` — the expert
+        model then correctly replies ``files_required_to_continue`` because
+        it never saw the files (see
+        tests/test_expert_file_embedding.py).
+        """
+        return True
+
     def customize_expert_analysis_prompt(self, base_prompt: str, request, file_content: str = "") -> str:
         """
         Customize the expert analysis prompt for deep thinking validation
@@ -272,7 +284,7 @@ additional insights or alternative perspectives.
 
 ANALYSIS SCOPE:
 - Problem Context: {self._get_problem_context(request)}
-- Focus Areas: {', '.join(self._get_focus_areas(request))}
+- Focus Areas: {", ".join(self._get_focus_areas(request))}
 - Investigation Confidence: {request.confidence}
 - Steps Completed: {request.step_number} of {request.total_steps}
 
@@ -280,7 +292,7 @@ THINKING SUMMARY:
 {request.findings}
 
 KEY INSIGHTS AND CONTEXT:
-{', '.join(request.relevant_context) if request.relevant_context else 'No specific context identified'}
+{", ".join(request.relevant_context) if request.relevant_context else "No specific context identified"}
 
 VALIDATION OBJECTIVES:
 1. Assess the depth and quality of the thinking process
