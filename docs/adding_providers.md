@@ -268,7 +268,7 @@ assert capabilities.provider == ProviderType.EXAMPLE
 
 ### Provider Priority
 When a user requests a model, providers are checked in priority order:
-1. **Native providers** (Gemini, OpenAI, Example) - handle their specific models
+1. **Native providers** (Gemini, OpenAI, Anthropic, Example) - handle their specific models
 2. **Custom provider** - handles local/self-hosted models  
 3. **OpenRouter** - catch-all for everything else
 
@@ -308,6 +308,6 @@ needs additional alias handling beyond the shared behaviour.
 ## Examples
 
 See existing implementations:
-- **Full provider**: `providers/gemini.py`
+- **Full provider**: `providers/gemini.py`, `providers/anthropic.py`
 - **OpenAI-compatible**: `providers/custom.py`
 - **Base classes**: `providers/base.py`

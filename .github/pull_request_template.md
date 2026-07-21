@@ -76,6 +76,7 @@ Fixes #(issue number)
 - [ ] Self-review completed
 - [ ] **Tests added for ALL changes** (see Testing section above)
 - [ ] Documentation updated as needed
+- [ ] Exact staged diff reviewed; no credentials, `.env`, local config, logs, editor state, or unrelated files
 - [ ] All unit tests passing
 - [ ] Relevant simulator tests passing (if tool changes)
 - [ ] Ready for review

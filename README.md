@@ -148,6 +148,7 @@ For best results when using [Codex CLI](https://developers.openai.com/codex/cli)
 - **[OpenRouter](https://openrouter.ai/)** - Access multiple models with one API
 - **[Gemini](https://makersuite.google.com/app/apikey)** - Google's latest models
 - **[OpenAI](https://platform.openai.com/api-keys)** - O3, GPT-5 series
+- **[Anthropic](https://console.anthropic.com/settings/keys)** - Native Claude models
 - **[Azure OpenAI](https://learn.microsoft.com/azure/ai-services/openai/)** - Enterprise deployments of GPT-4o, GPT-4.1, GPT-5 family
 - **[X.AI](https://console.x.ai/)** - Grok models
 - **[DIAL](https://dialx.ai/)** - Vendor-agnostic model access
@@ -213,6 +214,8 @@ cd pal-mcp-server
 ## Provider Configuration
 
 PAL activates any provider that has credentials in your `.env`. See `.env.example` for deeper customization.
+One PAL server can register OpenAI and Anthropic together; model names route each request to the matching provider.
+See the [native Anthropic provider guide](docs/anthropic.md) for Claude models, thinking modes, and secure configuration.
 
 ## Core Tools
 
@@ -393,7 +396,7 @@ DISABLED_TOOLS=
 - **[Context revival](docs/context-revival.md)** - Continue conversations even after context resets
 
 **Model Support**
-- **Multiple providers** - Gemini, OpenAI, Azure, X.AI, OpenRouter, DIAL, Ollama
+- **Multiple providers** - Gemini, OpenAI, Anthropic, Azure, X.AI, OpenRouter, DIAL, Ollama
 - **Latest models** - GPT-5, Gemini 3.0 Pro, O3, Grok-4, local Llama
 - **[Thinking modes](docs/advanced-usage.md#thinking-modes)** - Control reasoning depth vs cost
 - **Vision support** - Analyze images, diagrams, screenshots
@@ -435,6 +438,7 @@ DISABLED_TOOLS=
 - [Advanced Usage](docs/advanced-usage.md) - Power user features
 - [Configuration](docs/configuration.md) - Environment variables, restrictions
 - [Adding Providers](docs/adding_providers.md) - Provider-specific setup (OpenAI, Azure, custom gateways)
+- [Native Anthropic Provider](docs/anthropic.md) - Direct Claude API setup, models, and thinking modes
 - [Model Ranking Guide](docs/model_ranking.md) - How intelligence scores drive auto-mode suggestions
 
 **🔧 Setup & Support**

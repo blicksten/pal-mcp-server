@@ -11,6 +11,7 @@ This guide covers all configuration options for the PAL MCP Server. The server i
 DEFAULT_MODEL=auto
 GEMINI_API_KEY=your-gemini-key
 OPENAI_API_KEY=your-openai-key
+ANTHROPIC_API_KEY=your-anthropic-key
 ```
 
 ## Complete Configuration Reference
@@ -33,6 +34,10 @@ GEMINI_API_KEY=your_gemini_api_key_here
 # OpenAI API  
 OPENAI_API_KEY=your_openai_api_key_here
 # Get from: https://platform.openai.com/api-keys
+
+# Anthropic API
+ANTHROPIC_API_KEY=your_anthropic_api_key_here
+# Get from: https://console.anthropic.com/settings/keys
 
 # X.AI GROK API
 XAI_API_KEY=your_xai_api_key_here
@@ -68,6 +73,7 @@ DEFAULT_MODEL=auto  # Claude picks best model for each task (recommended)
 ```
 
 - **Available Models:** The canonical capability data for native providers lives in JSON manifests under `conf/`:
+  - `conf/anthropic_models.json` - Anthropic Claude catalogue (`ANTHROPIC_MODELS_CONFIG_PATH`)
   - `conf/openai_models.json` – OpenAI catalogue (can be overridden with `OPENAI_MODELS_CONFIG_PATH`)
   - `conf/gemini_models.json` – Gemini catalogue (`GEMINI_MODELS_CONFIG_PATH`)
   - `conf/xai_models.json` – X.AI / GROK catalogue (`XAI_MODELS_CONFIG_PATH`)
@@ -81,6 +87,7 @@ DEFAULT_MODEL=auto  # Claude picks best model for each task (recommended)
 
   | Provider | Canonical Models | Notable Aliases |
   |----------|-----------------|-----------------|
+  | Anthropic | `claude-opus-4-8`, `claude-sonnet-5`, `claude-sonnet-4-6`, `claude-haiku-4-5-20251001` | `opus`, `sonnet`, `sonnet4.6`, `haiku` |
   | OpenAI | `gpt-5.2`, `gpt-5.1-codex`, `gpt-5.1-codex-mini`, `gpt-5`, `gpt-5.2-pro`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-codex`, `gpt-4.1`, `o3`, `o3-mini`, `o3-pro`, `o4-mini` | `gpt5.2`, `gpt-5.2`, `5.2`, `gpt5.1-codex`, `codex-5.1`, `codex-mini`, `gpt5`, `gpt5pro`, `mini`, `nano`, `codex`, `o3mini`, `o3pro`, `o4mini` |
   | Gemini | `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-2.0-flash-lite` | `pro`, `gemini-pro`, `flash`, `flash-2.0`, `flashlite` |
   | X.AI | `grok-4`, `grok-4.1-fast` | `grok`, `grok4`, `grok-4.1-fast-reasoning` |
@@ -175,6 +182,9 @@ Control which models can be used from each provider for cost control, compliance
 # OpenAI model restrictions
 OPENAI_ALLOWED_MODELS=gpt-5.1-codex-mini,gpt-5-mini,o3-mini,o4-mini,mini
 
+# Anthropic model restrictions
+ANTHROPIC_ALLOWED_MODELS=opus,sonnet,haiku
+
 # Gemini model restrictions  
 GOOGLE_ALLOWED_MODELS=flash,pro
 
@@ -217,6 +227,7 @@ XAI_ALLOWED_MODELS=grok,grok-4.1-fast-reasoning
 ```env
 # Override default location of built-in catalogues
 OPENAI_MODELS_CONFIG_PATH=/path/to/openai_models.json
+ANTHROPIC_MODELS_CONFIG_PATH=/path/to/anthropic_models.json
 GEMINI_MODELS_CONFIG_PATH=/path/to/gemini_models.json
 XAI_MODELS_CONFIG_PATH=/path/to/xai_models.json
 OPENROUTER_MODELS_CONFIG_PATH=/path/to/openrouter_models.json
@@ -295,6 +306,7 @@ LOG_LEVEL=INFO
 
 **API Key Priority:**
 - Native APIs take priority over OpenRouter when both are configured
+- One PAL process can register OpenAI and Anthropic together; the requested model determines routing
 - Avoid configuring both native and OpenRouter for the same models
 
 **Model Restrictions:**
@@ -309,5 +321,6 @@ LOG_LEVEL=INFO
 ## Related Documentation
 
 - **[Advanced Usage Guide](advanced-usage.md)** - Advanced model usage patterns, thinking modes, and power user workflows
+- **[Native Anthropic Provider](anthropic.md)** - Claude models, thinking modes, and credential-safe setup
 - **[Context Revival Guide](context-revival.md)** - Conversation persistence and context revival across sessions
 - **[AI-to-AI Collaboration Guide](ai-collaboration.md)** - Multi-model coordination and conversation threading

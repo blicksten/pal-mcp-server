@@ -31,6 +31,11 @@ You need at least one API key. Choose based on your needs:
 - Visit [OpenAI Platform](https://platform.openai.com/api-keys)
 - Generate an API key for GPT-5.2, GPT-5.1-Codex, GPT-5, O3 access
 
+**Anthropic:**
+- Visit [Anthropic Console](https://console.anthropic.com/settings/keys)
+- Generate an API key for native Claude models
+- See [Native Anthropic Provider](anthropic.md) for models and thinking configuration
+
 **X.AI (Grok):**
 - Visit [X.AI Console](https://console.x.ai/)
 - Generate an API key for Grok models
@@ -288,6 +293,7 @@ Add your API keys (at least one required):
 # Choose your providers (at least one required)
 GEMINI_API_KEY=your-gemini-api-key-here      # For Gemini models  
 OPENAI_API_KEY=your-openai-api-key-here      # For GPT-5.2, GPT-5.1-Codex, O3
+ANTHROPIC_API_KEY=your-anthropic-key-here    # For native Claude models
 XAI_API_KEY=your-xai-api-key-here            # For Grok models
 OPENROUTER_API_KEY=your-openrouter-key       # For multiple models
 

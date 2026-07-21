@@ -1,0 +1,83 @@
+{
+  "_README": {
+    "description": "Model metadata for direct access through the Anthropic Claude API.",
+    "documentation": "https://platform.claude.com/docs/en/about-claude/models/overview",
+    "usage": "Models listed here are exposed by the native Anthropic provider. Aliases are case-insensitive."
+  },
+  "models": [
+    {
+      "model_name": "claude-opus-4-8",
+      "friendly_name": "Claude Opus 4.8",
+      "aliases": ["opus", "opus4.8", "claude-opus", "claude-opus-4.8"],
+      "intelligence_score": 20,
+      "description": "Anthropic's most capable Opus model for complex reasoning and agentic coding",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": false,
+      "allow_code_generation": true,
+      "max_image_size_mb": 20.0
+    },
+    {
+      "model_name": "claude-sonnet-5",
+      "friendly_name": "Claude Sonnet 5",
+      "aliases": ["sonnet", "sonnet5", "claude-sonnet", "claude-sonnet-5"],
+      "intelligence_score": 19,
+      "description": "Frontier coding and agentic capability with a 1M context window",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": false,
+      "allow_code_generation": true,
+      "max_image_size_mb": 20.0
+    },
+    {
+      "model_name": "claude-sonnet-4-6",
+      "friendly_name": "Claude Sonnet 4.6",
+      "aliases": ["sonnet4.6", "claude-sonnet-4.6"],
+      "intelligence_score": 18,
+      "description": "Fast and capable Claude model with adaptive thinking support",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "max_thinking_tokens": 32768,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": true,
+      "allow_code_generation": true,
+      "max_image_size_mb": 20.0
+    },
+    {
+      "model_name": "claude-haiku-4-5-20251001",
+      "friendly_name": "Claude Haiku 4.5",
+      "aliases": ["haiku", "haiku4.5", "claude-haiku", "claude-haiku-4-5"],
+      "intelligence_score": 14,
+      "description": "Fastest current Claude model for low-latency and high-volume work",
+      "context_window": 200000,
+      "max_output_tokens": 64000,
+      "max_thinking_tokens": 16384,
+      "supports_extended_thinking": true,
+      "supports_system_prompts": true,
+      "supports_streaming": true,
+      "supports_function_calling": true,
+      "supports_json_mode": true,
+      "supports_images": true,
+      "supports_temperature": true,
+      "allow_code_generation": true,
+      "max_image_size_mb": 20.0
+    }
+  ]
+}

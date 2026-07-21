@@ -17,6 +17,29 @@ Thank you for your interest in contributing to PAL MCP Server! This guide will h
 
 ## Development Process
 
+### Credential and Scope Hygiene
+
+Before creating a commit or publishing a branch:
+
+```bash
+git status --short
+git diff --cached --name-only
+git diff --cached
+git diff --cached --no-ext-diff | grep -E '[s]k-ant-api|[s]k-proj-|[g]hp_|github_[p]at_|[A]KIA[0-9A-Z]{16}'
+```
+
+- Stage files with an explicit allowlist. Do not use `git add -A` from a dirty
+  worktree.
+- Never stage `.env`, local MCP or gateway configuration, logs, transcripts,
+  editor state, or personal `.claude` files.
+- Review the exact branch range against its base before push:
+  `git diff --stat upstream/main...HEAD` and
+  `git diff upstream/main...HEAD`.
+- Use placeholders in docs and tests. If a real credential entered Git
+  history, rotate it before doing anything else.
+- Keep unrelated local changes out of the provider branch even when they are
+  valid changes for another task.
+
 ### 1. Code Quality Standards
 
 We maintain high code quality standards. **All contributions must pass our automated checks**.
