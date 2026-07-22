@@ -21,6 +21,14 @@
 - Restored provider-neutral JSONL usage/cost export through one shared model
   call boundary covering simple tools, retries, consensus, and workflow expert
   analysis. The export is opt-in via `PAL_COST_LOG_PATH` and records no content.
+- Closed the remaining expert-gate fail-open path: timeout, provider error,
+  empty response, and paused/incomplete states now survive the production
+  completion path as explicit control state and can never become a hollow
+  `PASS`. Model-authored JSON `status` values are no longer mistaken for PAL
+  workflow control state.
+- Version checks now compare numeric SemVer components when the local build has
+  a suffix such as `9.9.0-fork`, avoiding a false update notice against an
+  older upstream release.
 
 ### Documentation
 

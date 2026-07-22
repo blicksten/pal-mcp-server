@@ -41,18 +41,10 @@ def parse_version(version_str: str) -> tuple[int, int, int]:
     Returns:
         Tuple of (major, minor, patch) as integers
     """
-    try:
-        parts = version_str.strip().split(".")
-        if len(parts) >= 3:
-            return (int(parts[0]), int(parts[1]), int(parts[2]))
-        elif len(parts) == 2:
-            return (int(parts[0]), int(parts[1]), 0)
-        elif len(parts) == 1:
-            return (int(parts[0]), 0, 0)
-        else:
-            return (0, 0, 0)
-    except (ValueError, IndexError):
+    match = re.match(r"^\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?", version_str)
+    if not match:
         return (0, 0, 0)
+    return tuple(int(part or 0) for part in match.groups())
 
 
 def compare_versions(current: str, remote: str) -> int:

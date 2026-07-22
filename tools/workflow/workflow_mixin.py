@@ -59,6 +59,21 @@ _DEFAULT_EXPERT_ANALYSIS_TIMEOUT = 600.0
 # (still < _DEFAULT_EXPERT_ANALYSIS_TIMEOUT=600 async clamp).
 _DIRECT_EXPERT_ANALYSIS_TIMEOUT = 270.0
 
+# Internal control statuses produced by PAL when an expert did not deliver a
+# completed analysis. These values are protocol state, not model-authored
+# findings. Keep the set explicit: treating any arbitrary top-level ``status``
+# returned by a model as control state creates false DISPUTEs.
+_EXPERT_INCOMPLETE_STATUSES = frozenset(
+    {
+        "analysis_timeout",
+        "analysis_error",
+        "empty_response",
+        "files_required_to_continue",
+        "investigation_paused",
+        "refactoring_paused",
+    }
+)
+
 
 def _get_expert_analysis_timeout(explicit: int | None = None) -> float:
     """Resolve the expert-analysis deadline (seconds).
@@ -1701,12 +1716,11 @@ class BaseWorkflowMixin(ABC):
         # HOLLOW-GATE FIX (2026-07-11) — THE EXPERT ANALYSIS NEVER RAN.
         #
         # Every guard below inspects the CONTENT of an analysis. None of them asked
-        # the prior question: did the analysis happen at all? When the expert times
-        # out, ``self.expert_analysis`` is
-        #   {"status": "analysis_timeout", "error": "... exceeded Ns deadline ..."}
-        # so ``raw_text`` resolves to "" (there is no raw_analysis/expert_analysis/
-        # analysis key), every ``elif raw_text and ...`` branch is skipped, and the
-        # ladder falls straight through to ``else: verdict = "PASS"``.
+        # the prior question: did the analysis happen at all? Completion correctly
+        # avoids persisting timeout/error payloads as real analysis, but the original
+        # fix then looked only at ``self.expert_analysis``. The failure signal was
+        # therefore absent when the verdict ran and the ladder fell through to PASS.
+        # ``_expert_incomplete_status`` carries that control state independently.
         #
         # A timeout was therefore reported to the caller as a CLEAN GATE. Observed
         # live 2026-07-11: a gpt-5.2-pro codereview of a change that DELETED A SAFETY
@@ -1721,13 +1735,16 @@ class BaseWorkflowMixin(ABC):
         # verdict at the source: an analysis that did not COMPLETE can never support a
         # PASS. Emit DISPUTE so strict mode / the human escalation path adjudicates,
         # rather than fabricating a HALT we cannot substantiate.
-        expert_incomplete_status = ""
+        expert_incomplete_status = str(getattr(self, "_expert_incomplete_status", "") or "").strip()
+        if expert_incomplete_status not in _EXPERT_INCOMPLETE_STATUSES:
+            expert_incomplete_status = ""
         _ea = getattr(self, "expert_analysis", None)
-        if isinstance(_ea, dict):
+        if not expert_incomplete_status and isinstance(_ea, dict):
             _status = str(_ea.get("status", "") or "").strip()
-            # PAL's own contract: a completed run reports status="analysis_complete".
-            # Anything else (analysis_timeout, analysis_error, ...) means no analysis.
-            if _status and _status != "analysis_complete":
+            # Backward compatibility for callers/tests that persist PAL's known
+            # failure status directly. An arbitrary status authored by the model
+            # (for example "ok") is analysis content, not workflow control state.
+            if _status in _EXPERT_INCOMPLETE_STATUSES:
                 expert_incomplete_status = _status
 
         # Verdict precedence (2026-06-15 hollow-gate fix; 2026-07-11 timeout fix):
@@ -1746,9 +1763,9 @@ class BaseWorkflowMixin(ABC):
             summary = f"HALT: {blockers} blocking finding(s) — {dict(severity_counts)}"
         elif expert_incomplete_status:
             verdict = "DISPUTE"
-            _err = ""
+            _err = str(getattr(self, "_expert_incomplete_error", "") or "")[:300]
             if isinstance(_ea, dict):
-                _err = str(_ea.get("error", "") or "")[:300]
+                _err = _err or str(_ea.get("error", "") or "")[:300]
             logger.warning(
                 "EXPERT_ANALYSIS_INCOMPLETE: expert status=%r (not 'analysis_complete') "
                 "— the analysis never ran, so a PASS cannot be asserted. Emitting "
@@ -1946,6 +1963,12 @@ class BaseWorkflowMixin(ABC):
         Handle work completion logic - expert analysis decision and response building.
         """
         response_data[f"{self.get_name()}_complete"] = True
+        # Per-completion control state. This deliberately lives separately from
+        # ``expert_analysis``: timeout/error payloads contain no analysis and
+        # must not be persisted as if they did, but the gate still needs durable
+        # evidence that the expert failed to complete.
+        self._expert_incomplete_status = ""
+        self._expert_incomplete_error = ""
 
         # Check if tool wants to skip expert analysis due to high certainty
         if self.should_skip_expert_analysis(request, self.consolidated_findings):
@@ -1968,6 +1991,8 @@ class BaseWorkflowMixin(ABC):
             ]:
                 # Promote the special status to the main response
                 special_status = expert_analysis["status"]
+                self._expert_incomplete_status = special_status
+                self._expert_incomplete_error = str(expert_analysis.get("error", "") or "")
                 response_data["status"] = special_status
                 response_data["content"] = expert_analysis.get(
                     "raw_analysis", json.dumps(expert_analysis, ensure_ascii=False)
@@ -1983,6 +2008,8 @@ class BaseWorkflowMixin(ABC):
                     )
             elif isinstance(expert_analysis, dict) and expert_analysis.get("status") == "analysis_error":
                 # Expert analysis failed - promote error status
+                self._expert_incomplete_status = "analysis_error"
+                self._expert_incomplete_error = str(expert_analysis.get("error", "") or "")
                 response_data["status"] = "error"
                 response_data["content"] = expert_analysis.get("error", "Expert analysis failed")
                 response_data["content_type"] = "text"
@@ -1993,10 +2020,16 @@ class BaseWorkflowMixin(ABC):
                 # ``raw_analysis``. The parser reads ``getattr(self, "expert_analysis",
                 # None)`` which was ALWAYS None in production (only the test fixture set
                 # it) — making the raw_analysis parser dead code and every CV gate 100%
-                # hollow. EXCLUDE ``analysis_timeout`` (Timeout path): a timed-out expert produced
-                # no real analysis, so its dict must not be treated as a successful result
-                # (it carries no usable ``raw_analysis``).
-                if not (isinstance(expert_analysis, dict) and expert_analysis.get("status") == "analysis_timeout"):
+                # hollow. Incomplete control payloads contain no real analysis,
+                # so do not persist them as successful results; retain their status
+                # and error separately for the fail-closed verdict and diagnostics.
+                expert_status = (
+                    str(expert_analysis.get("status", "") or "").strip() if isinstance(expert_analysis, dict) else ""
+                )
+                if expert_status in _EXPERT_INCOMPLETE_STATUSES:
+                    self._expert_incomplete_status = expert_status
+                    self._expert_incomplete_error = str(expert_analysis.get("error", "") or "")
+                else:
                     self.expert_analysis = expert_analysis
 
                 # Expert analysis was successfully executed - include expert guidance

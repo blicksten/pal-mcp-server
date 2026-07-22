@@ -23,6 +23,8 @@ from __future__ import annotations
 import logging
 from unittest.mock import MagicMock
 
+import pytest
+
 from tools.workflow.workflow_mixin import (
     _DEFAULT_EXPERT_ANALYSIS_TIMEOUT,
     _DIRECT_EXPERT_ANALYSIS_TIMEOUT,
@@ -531,6 +533,49 @@ def test_persistence_analysis_timeout_does_not_set_self_expert_analysis() -> Non
     host = _CompletionHost(expert)
     asyncio.run(host.handle_work_completion({}, MagicMock(), {}))
     assert getattr(host, "expert_analysis", None) is None, "analysis_timeout must not set self.expert_analysis"
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        "analysis_timeout",
+        "analysis_error",
+        "empty_response",
+        "files_required_to_continue",
+        "investigation_paused",
+        "refactoring_paused",
+    ],
+)
+def test_incomplete_completion_end_to_end_must_not_pass(status: str) -> None:
+    """The production completion path must carry failure state into the gate.
+
+    This is intentionally end-to-end across handle_work_completion and
+    _extract_gate_verdict. A prior unit test injected self.expert_analysis with
+    a timeout status that the real completion path explicitly did not persist,
+    leaving timeout/error gates fail-open in production.
+    """
+    expert = {"status": status, "error": f"expert ended with {status}"}
+    host = _CompletionHost(expert)
+    asyncio.run(host.handle_work_completion({}, MagicMock(), {}))
+
+    result = host._extract_gate_verdict()  # noqa: SLF001
+
+    assert result["gate_verdict"] == "DISPUTE"
+    assert "EXPERT_ANALYSIS_INCOMPLETE" in result["gate_summary"]
+    assert status in result["gate_summary"]
+    assert f"expert ended with {status}" in result["gate_summary"]
+
+
+def test_model_authored_unknown_status_is_not_workflow_control_state() -> None:
+    """A model's arbitrary JSON status must not create a false DISPUTE."""
+    expert = {"status": "ok", "raw_analysis": "GATE_VERDICT: CLEAN"}
+    host = _CompletionHost(expert)
+    asyncio.run(host.handle_work_completion({}, MagicMock(), {}))
+
+    result = host._extract_gate_verdict()  # noqa: SLF001
+
+    assert result["gate_verdict"] == "PASS"
+    assert getattr(host, "_expert_incomplete_status", "") == ""
 
 
 def test_persistence_end_to_end_completion_then_gate_yields_findings(monkeypatch) -> None:
