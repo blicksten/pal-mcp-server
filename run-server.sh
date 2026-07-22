@@ -1070,6 +1070,7 @@ setup_env_file() {
     local api_keys=(
         "GEMINI_API_KEY:your_gemini_api_key_here"
         "OPENAI_API_KEY:your_openai_api_key_here"
+        "ANTHROPIC_API_KEY:your_anthropic_api_key_here"
         "XAI_API_KEY:your_xai_api_key_here"
         "DIAL_API_KEY:your_dial_api_key_here"
         "OPENROUTER_API_KEY:your_openrouter_api_key_here"
@@ -1114,6 +1115,7 @@ check_api_keys() {
     local api_keys=(
         "GEMINI_API_KEY:your_gemini_api_key_here"
         "OPENAI_API_KEY:your_openai_api_key_here"
+        "ANTHROPIC_API_KEY:your_anthropic_api_key_here"
         "XAI_API_KEY:your_xai_api_key_here"
         "DIAL_API_KEY:your_dial_api_key_here"
         "OPENROUTER_API_KEY:your_openrouter_api_key_here"
@@ -1144,6 +1146,7 @@ check_api_keys() {
         echo "To add API keys, edit .env and add at least one:"
         echo "  GEMINI_API_KEY=your-actual-key"
         echo "  OPENAI_API_KEY=your-actual-key"
+        echo "  ANTHROPIC_API_KEY=your-actual-key"
         echo "  XAI_API_KEY=your-actual-key"
         echo "  DIAL_API_KEY=your-actual-key"
         echo "  OPENROUTER_API_KEY=your-actual-key"
@@ -1196,7 +1199,13 @@ parse_env_variables() {
     if [[ -z "$env_vars" ]]; then
         local api_keys=(
             "GEMINI_API_KEY"
-            "OPENAI_API_KEY" 
+            "OPENAI_API_KEY"
+            "ANTHROPIC_API_KEY"
+            "ANTHROPIC_BASE_URL"
+            "ANTHROPIC_TIMEOUT_S"
+            "ANTHROPIC_MAX_OUTPUT_TOKENS"
+            "ANTHROPIC_ALLOWED_MODELS"
+            "ANTHROPIC_MODELS_CONFIG_PATH"
             "XAI_API_KEY"
             "DIAL_API_KEY"
             "OPENROUTER_API_KEY"
@@ -1869,7 +1878,7 @@ PY
             echo ""
             echo "[mcp_servers.pal]"
             echo "command = \"bash\""
-            echo "args = [\"-c\", \"for p in \$(which uvx 2>/dev/null) \$HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \\\"\$p\\\" ] && exec \\\"\$p\\\" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1\"]"
+            echo "args = [\"-c\", \"for p in \$(which uvx 2>/dev/null) \$HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \\\"\$p\\\" ] && exec \\\"\$p\\\" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1\"]"
             echo "tool_timeout_sec = 1200"
             echo ""
             echo "[mcp_servers.pal.env]"
@@ -1894,7 +1903,7 @@ PY
 cat <<'CODExEOF'
 [mcp_servers.pal]
 command = "sh"
-args = ["-c", "exec \$(which uvx 2>/dev/null || echo uvx) --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server"]
+args = ["-c", "exec \$(which uvx 2>/dev/null || echo uvx) --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server"]
 tool_timeout_sec = 1200
 
 [mcp_servers.pal.env]
@@ -2446,7 +2455,7 @@ EOF
     cat << EOF
    [mcp_servers.pal]
    command = "bash"
-   args = ["-c", "for p in \$(which uvx 2>/dev/null) \$HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \\\"\$p\\\" ] && exec \\\"\$p\\\" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"]
+   args = ["-c", "for p in \$(which uvx 2>/dev/null) \$HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \\\"\$p\\\" ] && exec \\\"\$p\\\" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"]
 
    [mcp_servers.pal.env]
    PATH = "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:\$HOME/.local/bin:\$HOME/.cargo/bin:\$HOME/bin"
@@ -2566,7 +2575,7 @@ show_help() {
     echo "  $0 --clear-cache Clear Python cache (fixes import issues)"
     echo ""
     echo "For more information, visit:"
-    echo "  https://github.com/BeehiveInnovations/pal-mcp-server"
+    echo "  https://github.com/blicksten/pal-mcp-server"
 }
 
 # Show version only

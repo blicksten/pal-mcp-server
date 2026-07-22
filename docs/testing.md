@@ -54,9 +54,11 @@ tail -f logs/mcp_activity.log
 ls -lh logs/mcp_*.log*
 ```
 
-**Log Rotation**: All log files are configured with automatic rotation at 20MB to prevent disk space issues. The server keeps:
-- 10 rotated files for mcp_server.log (200MB total)
-- 5 rotated files for mcp_activity.log (100MB total)
+These paths apply to clone-based test runs. An installed/`uvx` server defaults
+to `~/.pal/logs`; `PAL_LOG_DIR` overrides either default.
+
+**Log Rotation**: `mcp_server.log` rotates at 20 MB and retains five rotated
+files. `mcp_activity.log` rotates at 10 MB and retains two rotated files.
 
 **Why logs appear in files**: The MCP stdio_server captures stderr during tool execution to prevent interference with the JSON-RPC protocol communication. This means tool execution logs are written to files rather than displayed in console output.
 

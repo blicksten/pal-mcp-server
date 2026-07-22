@@ -82,7 +82,7 @@ def fetch_github_version() -> Optional[tuple[str, str]]:
         logger.warning("urllib not available, cannot check for updates")
         return None
 
-    github_url = "https://raw.githubusercontent.com/BeehiveInnovations/pal-mcp-server/main/config.py"
+    github_url = "https://raw.githubusercontent.com/blicksten/pal-mcp-server/main/config.py"
 
     try:
         # Set a 10-second timeout
@@ -308,14 +308,25 @@ class VersionTool(BaseTool):
             provider_types = [
                 ProviderType.GOOGLE,
                 ProviderType.OPENAI,
+                ProviderType.ANTHROPIC,
+                ProviderType.AZURE,
                 ProviderType.XAI,
                 ProviderType.DIAL,
                 ProviderType.OPENROUTER,
                 ProviderType.CUSTOM,
             ]
-            provider_names = ["Google Gemini", "OpenAI", "X.AI", "DIAL", "OpenRouter", "Custom/Local"]
+            provider_names = [
+                "Google Gemini",
+                "OpenAI",
+                "Anthropic Claude",
+                "Azure OpenAI",
+                "X.AI",
+                "DIAL",
+                "OpenRouter",
+                "Custom/Local",
+            ]
 
-            for provider_type, provider_name in zip(provider_types, provider_names):
+            for provider_type, provider_name in zip(provider_types, provider_names, strict=True):
                 provider = ModelProviderRegistry.get_provider(provider_type)
                 status = "✅ Configured" if provider is not None else "❌ Not configured"
                 provider_status.append(f"- **{provider_name}**: {status}")

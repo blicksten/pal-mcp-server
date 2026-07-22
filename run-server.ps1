@@ -73,7 +73,7 @@
     Script Author      : GiGiDKR (https://github.com/GiGiDKR)
     Date               : 07-05-2025
     Version            : See config.py (__version__)
-    References         : https://github.com/BeehiveInnovations/pal-mcp-server
+    References         : https://github.com/blicksten/pal-mcp-server
 
 #>
 #Requires -Version 5.1
@@ -492,6 +492,7 @@ function Test-ApiKeys {
     $keyPatterns = @{
         "GEMINI_API_KEY"     = "AIza[0-9A-Za-z-_]{35}"
         "OPENAI_API_KEY"     = "sk-[a-zA-Z0-9]{20}T3BlbkFJ[a-zA-Z0-9]{20}"
+        "ANTHROPIC_API_KEY"  = "sk-ant-[a-zA-Z0-9-_]+"
         "XAI_API_KEY"        = "xai-[a-zA-Z0-9-_]+"
         "OPENROUTER_API_KEY" = "sk-or-[a-zA-Z0-9-_]+"
     }
@@ -1807,6 +1808,7 @@ function Test-QwenCliIntegration {
 
     $extraKeys = @(
         "GEMINI_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "DIAL_API_KEY", "OPENROUTER_API_KEY",
+        "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_TIMEOUT_S", "ANTHROPIC_MAX_OUTPUT_TOKENS", "ANTHROPIC_ALLOWED_MODELS", "ANTHROPIC_MODELS_CONFIG_PATH",
         "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_VERSION", "AZURE_OPENAI_ALLOWED_MODELS", "AZURE_MODELS_CONFIG_PATH",
         "CUSTOM_API_URL", "CUSTOM_API_KEY", "CUSTOM_MODEL_NAME", "DEFAULT_MODEL", "GOOGLE_ALLOWED_MODELS",
         "OPENAI_ALLOWED_MODELS", "OPENROUTER_ALLOWED_MODELS", "XAI_ALLOWED_MODELS", "DEFAULT_THINKING_MODE_THINKDEEP",
@@ -1928,7 +1930,7 @@ EXAMPLES:
 .\run-server.ps1 -Docker              # Use Docker deployment
 .\run-server.ps1 -Docker -Follow      # Docker with log following
 
-For more information, visit: https://github.com/BeehiveInnovations/pal-mcp-server
+For more information, visit: https://github.com/blicksten/pal-mcp-server
 "@ -ForegroundColor White
 }
 
@@ -1938,7 +1940,7 @@ function Show-Version {
     Write-Host "PAL MCP Server version: $version" -ForegroundColor Green
     Write-Host "PowerShell Setup Script for Windows" -ForegroundColor Cyan
     Write-Host "Author: GiGiDKR (https://github.com/GiGiDKR)" -ForegroundColor Gray
-    Write-Host "Project: BeehiveInnovations/pal-mcp-server" -ForegroundColor Gray
+    Write-Host "Project: blicksten/pal-mcp-server" -ForegroundColor Gray
 }
 
 # Show configuration instructions

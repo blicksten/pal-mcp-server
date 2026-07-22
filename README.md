@@ -21,6 +21,12 @@ Gemini · OpenAI · Anthropic · Grok · Azure · Ollama · OpenRouter · DIAL �
 
 ---
 
+> [!IMPORTANT]
+> This repository publishes the supported `9.9.0` fork release. It is based on
+> [BeehiveInnovations/pal-mcp-server](https://github.com/BeehiveInnovations/pal-mcp-server)
+> `9.8.2` and adds native Anthropic support, current model catalogues, hardened
+> expert gates, and provider-neutral usage accounting.
+
 ## 🆕 Now with CLI-to-CLI Bridge
 
 The new **[`clink`](docs/tools/clink.md)** (CLI + Link) tool connects external AI CLIs directly into your workflow:
@@ -142,7 +148,7 @@ For best results when using [Codex CLI](https://developers.openai.com/codex/cli)
 
 ## Quick Start (5 minutes)
 
-**Prerequisites:** Python 3.10+, Git, [uv installed](https://docs.astral.sh/uv/getting-started/installation/)
+**Prerequisites:** Python 3.10+ and [uv](https://docs.astral.sh/uv/getting-started/installation/). Git is needed only for the clone-based option.
 
 **1. Get API Keys** (choose one or more):
 - **[OpenRouter](https://openrouter.ai/)** - Access multiple models with one API
@@ -158,7 +164,7 @@ For best results when using [Codex CLI](https://developers.openai.com/codex/cli)
 
 **Option A: Clone and Automatic Setup** (recommended)
 ```bash
-git clone https://github.com/BeehiveInnovations/pal-mcp-server.git
+git clone https://github.com/blicksten/pal-mcp-server.git
 cd pal-mcp-server
 
 # Handles everything: setup, config, API keys from system environment.
@@ -179,7 +185,7 @@ cd pal-mcp-server
 > `ModelProviderRegistry.clear_cache()` — that is test-only.
 > Future work: zero-downtime rotation via a SIGHUP / admin endpoint.
 
-**Option B: Instant Setup with [uvx](https://docs.astral.sh/uv/getting-started/installation/)**
+**Option B: Versioned release wheel with [uvx](https://docs.astral.sh/uv/getting-started/installation/)**
 ```json
 // Add to ~/.claude/settings.json or .mcp.json
 // Don't forget to add your API keys under env
@@ -187,7 +193,7 @@ cd pal-mcp-server
   "mcpServers": {
     "pal": {
       "command": "bash",
-      "args": ["-c", "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"],
+      "args": ["-c", "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"],
       "env": {
         "PATH": "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:~/.local/bin",
         "GEMINI_API_KEY": "your-key-here",
@@ -217,10 +223,10 @@ PAL activates any provider that has credentials in your `.env`. See `.env.exampl
 One PAL server can register OpenAI and Anthropic together; model names route each request to the matching provider.
 See the [native Anthropic provider guide](docs/anthropic.md) for Claude models, thinking modes, and secure configuration.
 
-This branch is a release candidate with native Anthropic support and workflow,
-transport, model-catalogue, and test hardening. See the
-[detailed change record](docs/release-candidate.md) for scope, rationale,
-verification, and the pre-push checklist.
+Fork release `9.9.0` includes native Anthropic support and workflow, transport,
+model-catalogue, packaging, and test hardening. See the
+[fork release record](docs/fork-release.md) for exact scope, rationale, and
+verification evidence.
 
 ## Core Tools
 
@@ -447,7 +453,7 @@ DISABLED_TOOLS=
 - [Configuration](docs/configuration.md) - Environment variables, restrictions
 - [Adding Providers](docs/adding_providers.md) - Provider-specific setup (OpenAI, Anthropic, Azure, custom gateways)
 - [Native Anthropic Provider](docs/anthropic.md) - Direct Claude API setup, models, and thinking modes
-- [Release Candidate Changes](docs/release-candidate.md) - Exact fork scope, rationale, tests, and publication checklist
+- [Fork Release 9.9.0](docs/fork-release.md) - Exact fork scope, reconciliation, packaging, and verification evidence
 - [Model Ranking Guide](docs/model_ranking.md) - How intelligence scores drive auto-mode suggestions
 
 **🔧 Setup & Support**

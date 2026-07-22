@@ -13,12 +13,19 @@ This will start the server and immediately begin tailing the MCP server logs.
 
 ## Log Files
 
-Logs are stored in the `logs/` directory within your project folder:
+Log location depends on how PAL is launched:
+
+- Clone/setup scripts: `logs/` within the project folder
+- `uvx` or installed wheel: `~/.pal/logs/`
+- Explicit override: the directory in `PAL_LOG_DIR`
+
+Each location contains:
 
 - **`mcp_server.log`** - Main server operations, API calls, and errors
 - **`mcp_activity.log`** - Tool calls and conversation tracking
 
-Log files rotate automatically when they reach 20MB, keeping up to 10 rotated files.
+The main log rotates at 20 MB and retains five rotated files. The activity log
+rotates at 10 MB and retains two rotated files.
 
 ## Viewing Logs
 
@@ -38,6 +45,13 @@ tail -f logs/mcp_activity.log
 grep "ERROR" logs/mcp_server.log
 grep "tool_name" logs/mcp_activity.log
 ```
+For an installed/`uvx` launch, replace `logs/` with `~/.pal/logs/`. To choose a
+fixed location:
+
+```env
+PAL_LOG_DIR=/var/log/pal
+```
+
 
 ## Log Level
 

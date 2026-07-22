@@ -171,6 +171,17 @@ class TestDeploymentScripts:
                 if not prepares_environment:
                     pytest.warns(UserWarning, f"Consider environment preparation in {script_name}")
 
+    def test_first_run_scripts_include_native_anthropic_environment(self):
+        """Both setup paths must recognize and propagate native Anthropic settings."""
+        bash = (self.project_root / "run-server.sh").read_text(encoding="utf-8")
+        powershell = (self.project_root / "run-server.ps1").read_text(encoding="utf-8-sig")
+
+        assert bash.count("ANTHROPIC_API_KEY") >= 4
+        assert '"ANTHROPIC_ALLOWED_MODELS"' in bash
+        assert '"ANTHROPIC_MODELS_CONFIG_PATH"' in bash
+        assert powershell.count("ANTHROPIC_API_KEY") >= 4
+        assert '"ANTHROPIC_ALLOWED_MODELS"' in powershell
+
 
 class TestHealthCheckScript:
     """Test health check script specifically"""

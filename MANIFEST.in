@@ -1,0 +1,47 @@
+include LICENSE
+include README.md
+include CHANGELOG.md
+include SECURITY.md
+include pyproject.toml
+include .env.example
+include config.py
+include server.py
+
+recursive-include clink *.py
+recursive-include conf *.py *.json
+recursive-include providers *.py
+recursive-include systemprompts *.py *.txt
+recursive-include tools *.py
+recursive-include utils *.py
+
+prune .claude
+prune .github
+prune docker
+prune docs
+prune examples
+prune scripts
+prune simulator_tests
+prune tests
+
+exclude .coveragerc
+exclude .dockerignore
+exclude .gitattributes
+exclude .gitignore
+exclude .pre-commit-config.yaml
+exclude AGENTS.md
+exclude CLAUDE.md
+exclude Dockerfile
+exclude claude_config_example.json
+exclude code_quality_checks.ps1
+exclude code_quality_checks.sh
+exclude communication_simulator_test.py
+exclude docker-compose.yml
+exclude pal-mcp-server
+exclude pytest.ini
+exclude requirements-dev.txt
+exclude requirements.txt
+exclude run-server.ps1
+exclude run-server.sh
+exclude run_integration_tests.ps1
+exclude run_integration_tests.sh
+global-exclude __pycache__ *.py[cod] .DS_Store

@@ -603,7 +603,7 @@ def test_internal_expert_status_literals_are_registered() -> None:
     for node in ast.walk(tree):
         if not isinstance(node, ast.Dict):
             continue
-        for key, value in zip(node.keys, node.values):
+        for key, value in zip(node.keys, node.values, strict=True):
             if (
                 isinstance(key, ast.Constant)
                 and key.value == "status"

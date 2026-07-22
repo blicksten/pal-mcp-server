@@ -4,7 +4,7 @@ Tests for the main server functionality
 
 import pytest
 
-from server import handle_call_tool
+from server import _resolve_log_dir, handle_call_tool
 
 
 class TestServerDoubleLoadGuard:
@@ -75,6 +75,26 @@ class TestServerDoubleLoadGuard:
                 sys.modules["server"] = real_server
             else:
                 sys.modules.pop("server", None)
+
+
+class TestLogDirectoryResolution:
+    """Installed wheels must never require writes inside site-packages."""
+
+    def test_explicit_log_directory_wins(self, monkeypatch, tmp_path):
+        configured = tmp_path / "operator-logs"
+        monkeypatch.setattr("server.get_env", lambda key: str(configured) if key == "PAL_LOG_DIR" else None)
+        assert _resolve_log_dir(tmp_path / "installed-package") == configured
+
+    def test_source_checkout_uses_project_logs(self, monkeypatch, tmp_path):
+        monkeypatch.setattr("server.get_env", lambda _key: None)
+        (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+        assert _resolve_log_dir(tmp_path) == tmp_path / "logs"
+
+    def test_installed_package_uses_user_pal_directory(self, monkeypatch, tmp_path):
+        from pathlib import Path
+
+        monkeypatch.setattr("server.get_env", lambda _key: None)
+        assert _resolve_log_dir(tmp_path / "site-packages") == Path.home() / ".pal" / "logs"
 
 
 class TestServerTools:

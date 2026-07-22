@@ -1,8 +1,22 @@
 [project]
 name = "pal-mcp-server"
-version = "9.8.2"
+version = "9.9.0"
 description = "AI-powered MCP server with multiple model providers"
-requires-python = ">=3.9"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "PAL MCP contributors" }]
+keywords = ["mcp", "ai", "anthropic", "openai", "model-context-protocol"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
 dependencies = [
     "mcp>=1.0.0",
     "google-genai>=1.19.0",
@@ -19,30 +33,21 @@ include = ["tools*", "providers*", "systemprompts*", "utils*", "conf*", "clink*"
 py-modules = ["server", "config"]
 
 [tool.setuptools.package-data]
-"*" = [
-    "conf/*.json",
-    "conf/cli_clients/*.json",
-    "systemprompts/clink/*.txt",
-]
-
-[tool.setuptools.data-files]
-"conf" = [
-    "conf/custom_models.json",
-    "conf/openrouter_models.json",
-    "conf/azure_models.json",
-    "conf/openai_models.json",
-    "conf/anthropic_models.json",
-    "conf/gemini_models.json",
-    "conf/xai_models.json",
-    "conf/dial_models.json",
-]
+conf = ["*.json", "cli_clients/*.json"]
+systemprompts = ["clink/*.txt"]
 
 [project.scripts]
 pal-mcp-server = "server:run"
 
+[project.urls]
+Homepage = "https://github.com/blicksten/pal-mcp-server"
+Repository = "https://github.com/blicksten/pal-mcp-server"
+Documentation = "https://github.com/blicksten/pal-mcp-server/tree/main/docs"
+Issues = "https://github.com/blicksten/pal-mcp-server/issues"
+
 [tool.black]
 line-length = 120
-target-version = ['py39', 'py310', 'py311', 'py312', 'py313']
+target-version = ['py310', 'py311', 'py312', 'py313']
 include = '\.pyi?$'
 extend-exclude = '''
 /(
@@ -73,7 +78,7 @@ line_length = 120
 skip_glob = ["venv/*", ".venv/*", ".pal_venv/*"]
 
 [tool.ruff]
-target-version = "py39"
+target-version = "py310"
 line-length = 120
 
 [tool.ruff.lint]
@@ -91,6 +96,9 @@ ignore = [
     "B008",  # do not perform function calls in argument defaults
     "C901",  # too complex
     "B904",  # exception handling with raise from
+    "UP035", # retain existing typing imports until a dedicated migration
+    "UP038", # retain tuple-style isinstance checks
+    "UP045", # retain Optional[T] annotations alongside newer T | None code
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -129,5 +137,5 @@ patch_tags = ["fix", "perf"]
 env = "GH_TOKEN"
 
 [build-system]
-requires = ["setuptools>=45", "wheel", "setuptools_scm[toml]>=6.2"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"

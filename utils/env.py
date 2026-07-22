@@ -63,16 +63,27 @@ def env_override_enabled() -> bool:
     return _FORCE_ENV_OVERRIDE
 
 
+def _without_template_placeholder(value: str | None, default: str | None) -> str | None:
+    """Treat values copied verbatim from ``.env.example`` as unset."""
+
+    if value is None:
+        return default
+    normalized = value.strip().lower()
+    if normalized.startswith("your_") and normalized.endswith("_here"):
+        return default
+    return value
+
+
 def get_env(key: str, default: str | None = None) -> str | None:
     """Retrieve environment variables respecting PAL_MCP_FORCE_ENV_OVERRIDE."""
 
     if env_override_enabled():
         if key in _DOTENV_VALUES:
             value = _DOTENV_VALUES[key]
-            return value if value is not None else default
+            return _without_template_placeholder(value, default)
         return default
 
-    return os.getenv(key, default)
+    return _without_template_placeholder(os.getenv(key), default)
 
 
 def get_env_bool(key: str, default: bool = False) -> bool:

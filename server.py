@@ -26,7 +26,7 @@ import sys
 import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 # Prevent the classic "__main__ vs <module-name> double-load" trap. When PAL is
 # launched as `python server.py`, this file is registered in sys.modules under
@@ -123,17 +123,31 @@ root_logger.setLevel(getattr(logging, log_level, logging.INFO))
 
 # Add rotating file handler for local log monitoring
 
+
+def _resolve_log_dir(server_root: Path | None = None) -> Path:
+    """Return a writable log directory for source and installed launches."""
+
+    configured = get_env("PAL_LOG_DIR")
+    if configured:
+        return Path(configured).expanduser()
+
+    root = server_root or Path(__file__).resolve().parent
+    if (root / ".git").exists() or (root / "pyproject.toml").is_file():
+        return root / "logs"
+
+    return Path.home() / ".pal" / "logs"
+
+
 try:
-    # Create logs directory in project root
-    log_dir = Path(__file__).parent / "logs"
-    log_dir.mkdir(exist_ok=True)
+    log_dir = _resolve_log_dir()
+    log_dir.mkdir(parents=True, exist_ok=True)
 
     # Main server log with size-based rotation (20MB max per file)
     # This ensures logs don't grow indefinitely and are properly managed
     file_handler = RotatingFileHandler(
         log_dir / "mcp_server.log",
         maxBytes=20 * 1024 * 1024,  # 20MB max file size
-        backupCount=5,  # Keep 10 rotated files (100MB total)
+        backupCount=5,  # Keep five rotated files
         encoding="utf-8",
     )
     file_handler.setLevel(getattr(logging, log_level, logging.INFO))
@@ -145,7 +159,7 @@ try:
     mcp_file_handler = RotatingFileHandler(
         log_dir / "mcp_activity.log",
         maxBytes=10 * 1024 * 1024,  # 20MB max file size
-        backupCount=2,  # Keep 5 rotated files (20MB total)
+        backupCount=2,  # Keep two rotated files
         encoding="utf-8",
     )
     mcp_file_handler.setLevel(logging.INFO)
@@ -578,6 +592,8 @@ def configure_providers():
             "At least one API configuration is required. Please set either:\n"
             "- GEMINI_API_KEY for Gemini models\n"
             "- OPENAI_API_KEY for OpenAI models\n"
+            "- ANTHROPIC_API_KEY for native Claude models\n"
+            "- AZURE_OPENAI_API_KEY plus AZURE_OPENAI_ENDPOINT for Azure OpenAI\n"
             "- XAI_API_KEY for X.AI GROK models\n"
             "- DIAL_API_KEY for DIAL models\n"
             "- OPENROUTER_API_KEY for OpenRouter (multiple models)\n"
@@ -589,7 +605,7 @@ def configure_providers():
     # Log provider priority
     priority_info = []
     if has_native_apis:
-        priority_info.append("Native APIs (Gemini, OpenAI)")
+        priority_info.append("Native APIs (Gemini, OpenAI, Anthropic, Azure OpenAI, X.AI, DIAL)")
     if has_custom:
         priority_info.append("Custom endpoints")
     if has_openrouter:
@@ -929,7 +945,7 @@ async def handle_call_tool(name: str, arguments: dict[str, Any]) -> list[TextCon
         return [TextContent(type="text", text=f"Unknown tool: {name}")]
 
 
-def parse_model_option(model_string: str) -> tuple[str, Optional[str]]:
+def parse_model_option(model_string: str) -> tuple[str, str | None]:
     """
     Parse model:option format into model name and option.
 

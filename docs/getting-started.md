@@ -5,7 +5,7 @@ This guide walks you through setting up the PAL MCP Server from scratch, includi
 ## Prerequisites
 
 - **Python 3.10+** (3.12 recommended)
-- **Git**
+- **Git** (clone-based setup only)
 - **[uv installed](https://docs.astral.sh/uv/getting-started/installation/)** (for uvx method)
 - **Windows users**: WSL2 required for Claude Code CLI
 
@@ -85,8 +85,8 @@ Choose your AI coding assistant and add the corresponding configuration:
     "pal": {
       "command": "sh",
       "args": [
-        "-c", 
-        "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"
+        "-c",
+        "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"
       ],
       "env": {
         "PATH": "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:~/.local/bin",
@@ -104,10 +104,10 @@ Create `.mcp.json` in your project root:
 {
   "mcpServers": {
     "pal": {
-      "command": "sh", 
+      "command": "sh",
       "args": [
         "-c",
-        "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"
+        "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"
       ],
       "env": {
         "PATH": "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:~/.local/bin",
@@ -128,7 +128,7 @@ Edit `~/.gemini/settings.json`:
       "command": "sh",
       "args": [
         "-c",
-        "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"  
+        "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"
       ],
       "env": {
         "PATH": "/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:~/.local/bin",
@@ -145,7 +145,7 @@ Edit `~/.codex/config.toml`:
 ```toml
 [mcp_servers.pal]
 command = "bash"
-args = ["-c", "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \\\"$p\\\" ] && exec \\\"$p\\\" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"]
+args = ["-c", "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \\\"$p\\\" ] && exec \\\"$p\\\" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"]
 tool_timeout_sec = 1200  # 20 minutes; added automatically by the setup script so upstream providers can respond
 
 [mcp_servers.pal.env]
@@ -173,7 +173,7 @@ Create or edit `~/.qwen/settings.json`:
       "command": "bash",
       "args": [
         "-c",
-        "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"
+        "for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x \"$p\" ] && exec \"$p\" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1"
       ],
       "cwd": "/path/to/pal-mcp-server",
       "env": {
@@ -226,7 +226,7 @@ PAL works in GUI IDEs that speak MCP. The configuration mirrors the CLI examples
 1. Open Cursor → `Settings` (`Cmd+,`/`Ctrl+,`) → **Integrations › Model Context Protocol (MCP)**.
 2. Click **Add MCP Server** and supply the following values:
    - Command: `sh`
-   - Args: `-c` and `for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x "$p" ] && exec "$p" --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server; done; echo 'uvx not found' >&2; exit 1`
+   - Args: `-c` and `for p in $(which uvx 2>/dev/null) $HOME/.local/bin/uvx /opt/homebrew/bin/uvx /usr/local/bin/uvx uvx; do [ -x "$p" ] && exec "$p" --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server; done; echo 'uvx not found' >&2; exit 1`
    - Environment (example):
      - `PATH=/usr/local/bin:/usr/bin:/bin:/opt/homebrew/bin:~/.local/bin`
      - `GEMINI_API_KEY=your_api_key_here`
@@ -242,11 +242,11 @@ PAL works in GUI IDEs that speak MCP. The configuration mirrors the CLI examples
    - Environment: add the API keys you need (e.g. `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`)
 4. Save the JSON snippet the extension generates. VS Code will reload the server automatically the next time you interact with Claude.
 
-👉 Pro tip: If you prefer a one-line command, replace the long loop with `uvx --from git+https://github.com/BeehiveInnovations/pal-mcp-server.git pal-mcp-server`—just make sure `uvx` is on your PATH for every client.
+👉 Pro tip: If you prefer a one-line command, replace the long loop with `uvx --from https://github.com/blicksten/pal-mcp-server/releases/download/v9.9.0/pal_mcp_server-9.9.0-py3-none-any.whl pal-mcp-server`—just make sure `uvx` is on your PATH for every client.
 
 **Benefits of uvx method:**
 - ✅ Zero manual setup required
-- ✅ Always pulls latest version
+- ✅ Pinned to release 9.9.0; update the wheel URL explicitly to upgrade
 - ✅ No local dependencies to manage
 - ✅ Works without Python environment setup
 
@@ -254,7 +254,7 @@ PAL works in GUI IDEs that speak MCP. The configuration mirrors the CLI examples
 
 ```bash
 # Clone the repository
-git clone https://github.com/BeehiveInnovations/pal-mcp-server.git
+git clone https://github.com/blicksten/pal-mcp-server.git
 cd pal-mcp-server
 
 # One-command setup (handles everything)
@@ -272,7 +272,7 @@ cd pal-mcp-server
 
 **What the setup script does:**
 - ✅ Creates Python virtual environment
-- ✅ Installs all dependencies  
+- ✅ Installs all dependencies
 - ✅ Creates .env file for API keys
 - ✅ Configures Claude integrations
 - ✅ Provides copy-paste configuration
@@ -296,7 +296,7 @@ nano .env
 Add your API keys (at least one required):
 ```env
 # Choose your providers (at least one required)
-GEMINI_API_KEY=your-gemini-api-key-here      # For Gemini models  
+GEMINI_API_KEY=your-gemini-api-key-here      # For Gemini models
 OPENAI_API_KEY=your-openai-api-key-here      # For GPT-5.6 and retained GPT-5/O-series models
 ANTHROPIC_API_KEY=your-anthropic-key-here    # For native Claude models
 XAI_API_KEY=your-xai-api-key-here            # For Grok models
@@ -305,7 +305,7 @@ OPENROUTER_API_KEY=your-openrouter-key       # For multiple models
 # DIAL Platform (optional)
 DIAL_API_KEY=your-dial-api-key-here
 DIAL_API_HOST=https://core.dialx.ai          # Default host (optional)
-DIAL_API_VERSION=2024-12-01-preview          # API version (optional) 
+DIAL_API_VERSION=2024-12-01-preview          # API version (optional)
 DIAL_ALLOWED_MODELS=o3,gemini-2.5-pro       # Restrict models (optional)
 
 # Custom/Local models (Ollama, vLLM, etc.)
@@ -366,7 +366,7 @@ Gemini uses a single `timeout` field per server inside `~/.gemini/settings.json`
 Versions 0.2.1 and newer currently ignore values above ~60 seconds for some transports due to a known regression; if you still see premature disconnects we recommend breaking work into smaller calls or watching the Gemini CLI release notes for the fix.
 
 **Important notes:**
-- ⭐ **No restart needed** - Changes take effect immediately 
+- ⭐ **No restart needed** - Changes take effect immediately
 - ⭐ If multiple APIs configured, native APIs take priority over OpenRouter
 - ⭐ Configure model aliases in [`conf/custom_models.json`](../conf/custom_models.json)
 
@@ -379,7 +379,7 @@ Versions 0.2.1 and newer currently ignore values above ~60 seconds for some tran
 
 ### For Claude Code CLI:
 1. Exit any existing Claude session
-2. Run `claude` from your project directory  
+2. Run `claude` from your project directory
 3. Try: `"Use pal to chat about Python best practices"`
 
 ### For Gemini CLI:
@@ -404,7 +404,7 @@ Versions 0.2.1 and newer currently ignore values above ~60 seconds for some tran
 ```
 "Use pal to list available models"
 "Chat with pal about the best approach for API design"
-"Use pal thinkdeep with gemini pro about scaling strategies"  
+"Use pal thinkdeep with gemini pro about scaling strategies"
 "Debug this error with o3: [paste error]"
 ```
 
@@ -422,7 +422,7 @@ Versions 0.2.1 and newer currently ignore values above ~60 seconds for some tran
 ```
 
 **Specify the model:**
-```  
+```
 "Use pal with gemini pro to review this complex algorithm"
 "Debug with o3 using pal for logical analysis"
 "Get flash to quickly format this code via pal"
@@ -431,14 +431,14 @@ Versions 0.2.1 and newer currently ignore values above ~60 seconds for some tran
 **Multi-model workflows:**
 ```
 "Use pal to get consensus from pro and o3 on this architecture"
-"Code review with gemini, then precommit validation with o3"  
+"Code review with gemini, then precommit validation with o3"
 "Analyze with flash, then deep dive with pro if issues found"
 ```
 
 ### Quick Tool Reference:
 
 **🤝 Collaboration**: `chat`, `thinkdeep`, `planner`, `consensus`
-**🔍 Code Analysis**: `analyze`, `codereview`, `debug`, `precommit`  
+**🔍 Code Analysis**: `analyze`, `codereview`, `debug`, `precommit`
 **⚒️ Development**: `refactor`, `testgen`, `secaudit`, `docgen`
 **🔧 Utilities**: `challenge`, `tracer`, `listmodels`, `version`
 
@@ -472,7 +472,7 @@ Versions 0.2.1 and newer currently ignore values above ~60 seconds for some tran
 ### Performance Issues
 
 **Slow responses:**
-- Use faster models: `flash` instead of `pro`  
+- Use faster models: `flash` instead of `pro`
 - Lower thinking modes: `minimal` or `low` instead of `high`
 - Restrict model access to prevent expensive model selection
 
@@ -513,13 +513,13 @@ OPENAI_ALLOWED_MODELS=gpt-5.1-codex-mini,gpt-5-mini,o4-mini
 ```
 
 ### Cost-Optimized Setup
-```env  
+```env
 DEFAULT_MODEL=flash
 GEMINI_API_KEY=your-key
 GOOGLE_ALLOWED_MODELS=flash
 ```
 
-### High-Performance Setup  
+### High-Performance Setup
 ```env
 DEFAULT_MODEL=auto
 GEMINI_API_KEY=your-key

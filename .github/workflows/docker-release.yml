@@ -1,13 +1,12 @@
 name: Docker Release Build
 
+# Docker publication is optional and intentionally independent of GitHub Releases.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to build (leave empty for latest release)'
-        required: false
+        description: 'Existing tag to build (for example v9.9.0)'
+        required: true
         type: string
 
 permissions:
@@ -21,10 +20,10 @@ jobs:
     
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
-          # If triggered by workflow_dispatch with a tag, checkout that tag
-          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          # Build only the explicitly requested tag
+          ref: ${{ inputs.tag }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -43,11 +42,9 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             # Tag with the release version
-            type=semver,pattern={{version}},value=${{ inputs.tag || github.event.release.tag_name }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag || github.event.release.tag_name }}
-            type=semver,pattern={{major}},value=${{ inputs.tag || github.event.release.tag_name }}
-            # Also tag as latest for the most recent release
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}},value=${{ inputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }}
+            type=semver,pattern={{major}},value=${{ inputs.tag }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
@@ -60,56 +57,11 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Update release with Docker info
-        if: github.event_name == 'release'
-        run: |
-          RELEASE_TAG="${{ github.event.release.tag_name }}"
-          DOCKER_TAGS=$(echo "${{ steps.meta.outputs.tags }}" | tr '\n' ' ')
-          
-          # Add Docker information to the release
-          gh release edit "$RELEASE_TAG" --notes-file - << EOF
-          ${{ github.event.release.body }}
-          
-          ---
-          
-          ## 🐳 Docker Images
-          
-          This release is available as Docker images:
-          
-          $(echo "$DOCKER_TAGS" | sed 's/ghcr.io/- `ghcr.io/g' | sed 's/ /`\n/g')
-          
-          **Quick start with Docker:**
-          \`\`\`bash
-          docker pull ghcr.io/${{ github.repository }}:$RELEASE_TAG
-          \`\`\`
-          
-          **Claude Desktop configuration:**
-          \`\`\`json
-          {
-            "mcpServers": {
-              "pal-mcp-server": {
-                "command": "docker",
-                "args": [
-                  "run", "--rm", "-i",
-                  "-e", "GEMINI_API_KEY",
-                  "ghcr.io/${{ github.repository }}:$RELEASE_TAG"
-                ],
-                "env": {
-                  "GEMINI_API_KEY": "your-api-key-here"
-                }
-              }
-            }
-          }
-          \`\`\`
-          EOF
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Create deployment summary
         run: |
           echo "## 🐳 Docker Release Build Complete" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Release**: ${{ inputs.tag || github.event.release.tag_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Release**: ${{ inputs.tag }}" >> $GITHUB_STEP_SUMMARY
           echo "**Images built:**" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
           echo "${{ steps.meta.outputs.tags }}" >> $GITHUB_STEP_SUMMARY

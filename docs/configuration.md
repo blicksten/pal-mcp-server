@@ -289,9 +289,16 @@ CLAUDE_GATE_PARSE_RAW_ANALYSIS=1
 # Logging level: DEBUG, INFO, WARNING, ERROR
 LOG_LEVEL=DEBUG  # Default: shows detailed operational messages
 
+# Optional location for rotating operational logs
+PAL_LOG_DIR=/var/log/pal
+
 # Optional JSONL export of provider-reported token usage. Disabled when unset.
 PAL_COST_LOG_PATH=/var/log/pal/model-usage.jsonl
 ```
+
+Clone-based launches default to `./logs`. Installed `uvx`/wheel launches use
+`~/.pal/logs`, avoiding writes inside the installed package. Set `PAL_LOG_DIR`
+to use an operator-managed location.
 
 `PAL_COST_LOG_PATH` applies to every model call made by simple tools,
 retries, consensus, and workflow expert analysis, independent of provider.

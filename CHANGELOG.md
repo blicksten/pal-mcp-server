@@ -2,7 +2,7 @@
 
 <!-- version list -->
 
-## Unreleased - Release Candidate
+## 9.9.0 (2026-07-22)
 
 ### Added
 
@@ -33,13 +33,29 @@
 - Version checks now compare numeric SemVer components when the local build has
   a suffix such as `9.9.0-fork`, avoiding a false update notice against an
   older upstream release.
+- First-run setup now imports and propagates native Anthropic settings on both
+  Unix and Windows, treats untouched `your_*_here` template values as unset,
+  and reports Anthropic and Azure alongside the other providers in the version
+  diagnostic.
+
+### Packaging
+
+- Aligned runtime, wheel, and container metadata on version `9.9.0`, declared
+  the actual Python 3.10+ requirement, pointed clone/uvx/support links at the
+  maintained fork, removed duplicate installed configuration data, and limited
+  source distributions to runtime code, required resources, release metadata,
+  and safe configuration examples.
+- Installed/`uvx` launches now write rotating logs to the user-writable
+  `~/.pal/logs` directory instead of `site-packages`; clone launches retain
+  `./logs`, and operators can set `PAL_LOG_DIR` explicitly.
+- Published installations use the versioned `9.9.0` wheel directly, so MCP
+  launchers do not clone or build PAL from source. GitHub Releases and optional
+  Docker publication are decoupled; Docker builds require a separate manual tag.
 
 ### Documentation
 
 - Audited the documentation surface and added a
-  [detailed release-candidate change record](docs/release-candidate.md).
-
-No remote publication has been performed for this release candidate.
+  [detailed fork release record](docs/fork-release.md).
 
 ## v9.8.2 (2025-12-15)
 

@@ -7,7 +7,7 @@ _Formerly known as Zen MCP. See the short [name change note](name-change.md) for
 | [Getting Started](getting-started.md) | Installation paths, prerequisite setup, and first-run guidance. |
 | [Adding Providers](adding_providers.md) | How to register new AI providers and advertise capabilities. |
 | [Anthropic](anthropic.md) | Configure the native Anthropic API, Claude models, thinking, and credential safety. |
-| [Release Candidate Changes](release-candidate.md) | Exact fork scope, rationale, verification record, and pre-push checklist. |
+| [Fork Release 9.9.0](fork-release.md) | Exact fork scope, reconciliation, packaging, and verification record. |
 | [Azure OpenAI](azure_openai.md) | Configure Azure deployments, capability overrides, and env mappings. |
 | [Model Ranking](model_ranking.md) | How intelligence scores translate into auto-mode ordering. |
 | [Custom Models](custom_models.md) | Configure OpenRouter/custom models and aliases. |

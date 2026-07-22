@@ -1,15 +1,13 @@
-# Release Candidate Change Record
+# Fork Release 9.9.0
 
-This document describes the product changes carried by this branch relative to
-upstream `main` at `7afc7c1`. It is safe for a public repository: it
-contains no credentials, local paths, private workspace names, or
-deployment-specific policy.
+This document describes release `9.9.0` relative to upstream `main` at
+`7afc7c1`. It is safe for a public repository: it contains no credentials,
+local paths, private workspace names, or deployment-specific policy.
 
 ## Scope and History
 
-The branch was rebuilt as a focused five-commit product line, then closed an
-independent Claude review with two product corrections and this documentation
-update:
+The branch was rebuilt as one focused nine-commit product line. Independent
+Claude review findings were reproduced and closed before release:
 
 1. `fix(workflows): harden provider execution and expert gates`
 2. `fix(thinkdeep): include relevant files in expert prompts`
@@ -18,14 +16,17 @@ update:
 5. `fix(providers): complete integration and usage accounting`
 6. `fix(audit): close expert gate and version regressions`
 7. `docs: record independent review closure`
+8. `fix(audit): close post-review status risks`
+9. `build(release): make fork independently installable`
 
 Unrelated editor/assistant state, local configuration, logs, transcripts, and
 changes from other projects were excluded. Commit metadata uses a public GitHub
-noreply identity. No remote branch has been modified by this work.
+noreply identity. The release target is one clean `main`; obsolete fork feature
+branches are not part of the release.
 
 ## Documentation Audit Scope
 
-The pre-push pass inspected all 71 repository-visible documentation and
+The publication pass inspected all repository-visible documentation and
 configuration surfaces: root guides and policy files, every page under
 `docs/` and `docs/tools/`, environment examples, Docker files, MCP/CLI
 examples, provider manifests, GitHub templates/workflows, and cassette
@@ -78,11 +79,12 @@ reflog, and all dangling commits, trees, and blobs.
 - Dangling trees are pre-commit index snapshots immediately followed by their
   retained commits; the single standalone blob was an earlier provider-registry
   draft superseded by the current implementation.
-- The remaining product files in the stash are formatting-only, except for two
-  regenerated provider cassettes containing run-specific identifiers. Those
-  recordings are intentionally excluded from publication.
-- Assistant workspace files, a scratch import script, and a duplicate hook
-  configuration backup are recoverable but are not PAL product changes.
+- The obsolete stash was removed after reconciliation. Its earlier cost-writer
+  draft is superseded by the provider-neutral implementation in this release;
+  formatting-only changes and run-specific cassettes were deliberately discarded.
+- Assistant workspace files, private agent memory, a scratch import script, and
+  a duplicate hook configuration backup were confirmed non-product state and
+  were not published.
 
 ## What This Branch Adds
 
@@ -154,10 +156,27 @@ block the event loop indefinitely, or contaminate another client session.
   through a shared provider-neutral boundary.
 - Retains the fork version marker and documents restart-based credential
   rotation for process-lifetime provider caches.
+- Propagates native Anthropic configuration through both first-run setup
+  scripts and treats untouched `.env.example` placeholders as unset rather
+  than attempting authentication with template strings.
+- Reports Anthropic and Azure provider state in the version diagnostic.
+- Keeps clone logs under `./logs`, while installed/`uvx` launches use the
+  writable `~/.pal/logs` directory; `PAL_LOG_DIR` provides an explicit
+  operator override.
 
 Why: process-global side effects, stale tool state, and retry chains longer than
 the client deadline caused duplicate handlers, session contamination, and
 apparently hung workflows.
+
+### Versioned distribution
+
+- Publishes a pure-Python `9.9.0` wheel as the primary end-user and MCP-launcher artifact.
+- Pins `uvx` examples to the GitHub Release wheel, avoiding a repository clone or local PAL build.
+- Retains the source distribution for developers and downstream packaging.
+- Keeps Docker publication optional and manual; publishing a GitHub Release does not build or push an image.
+
+Why: users and generic MCP gateways need one immutable executable package, while
+container publication is a separate deployment choice.
 
 ### Simulator and regression coverage
 
@@ -230,21 +249,31 @@ The follow-up changed no provider, routing, credential, or publication logic.
 
 The complete post-review verification on 2026-07-22 produced:
 
-- `977 passed, 32 skipped, 3 warnings` from 1,009 collected pytest cases,
+- `985 passed, 32 skipped, 3 warnings` from 1,017 collected pytest cases,
   including six recovered cost-writer/model-call tests, seven new end-to-end
-  incomplete-gate cases, four fork-version cases, and four post-review
-  status-contract cases.
+  incomplete-gate cases, five version-diagnostic cases, four post-review
+  status-contract cases, and seven first-run/environment/log-path cases.
 - Pinned quality checks matching `.pre-commit-config.yaml`: Black 25.1.0,
   Ruff 0.12.8, and isort 6.0.1 all passed without changes.
 - Zero broken local Markdown links or anchors, JSON parse errors, unbalanced
   code fences, or `git diff --check` errors.
 - A live MCP `listmodels` smoke test confirming Anthropic registration.
+- Final `9.9.0` sdist and wheel builds contained 152 and 126 entries
+  respectively, with no tests, assistant/GitHub state, duplicate configuration
+  payloads, credential-like material, or local identity paths.
+- Public GitHub Actions passed lint and the complete unit-test matrix on Python
+  3.10, 3.11, and 3.12 with the same pinned quality-tool versions.
+- The final wheel installed with all public dependencies into an empty Python
+  3.10.19 environment. Its console entry point completed a real MCP
+  `initialize`/`list_tools` handshake, exposed the expected 12 enabled tools,
+  loaded the packaged Anthropic/OpenAI catalogues and aliases, and wrote logs
+  only to the configured writable directory.
 - Zero real credential, private-key, JWT, private-identity, local-workspace, or
   unrelated-project matches in the complete candidate history and worktree
   before the review-closure commits; the closure diff was separately scanned
   with zero secret-pattern matches. Deliberate fake-key sanitizer fixtures and
   generic path fixtures were reviewed separately.
-- One worktree, one local branch, eight commits ahead of upstream after review
+- One worktree, one local branch, nine commits ahead of upstream after release
   closure, and one public GitHub noreply author/committer identity across the
   branch.
 
@@ -252,7 +281,7 @@ The skipped cases are optional provider/cassette/CLI/platform paths. The three
 warnings are two Python 3.14 asyncio deprecations and one Google SDK runtime
 deprecation, not test failures.
 
-## Pre-Push Checklist
+## Release Checklist
 
 - [x] All local documentation links and anchors resolve.
 - [x] Active docs contain no stale recommendations or obsolete setup commands.
@@ -264,8 +293,10 @@ deprecation, not test failures.
       session without PAL; its blocking finding was reproduced and fixed.
 - [x] A second read-only Opus review returned PASS; its sole LOW maintenance
       observation was closed with regression coverage and defensive resets.
+- [x] Wheel and source distributions contain only intentional files, use
+      consistent `9.9.0` metadata, and install into a clean environment with
+      the console entry point and packaged model catalogues available.
 - [x] The final review-closure diff is reviewed manually.
-- [ ] Push occurs only after an explicit publication decision.
 
 ## Deliberate Non-Changes
 

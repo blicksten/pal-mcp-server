@@ -90,9 +90,9 @@ The tool provides:
 - **Capability discovery**: To understand what features are available
 
 Fork and prerelease suffixes do not distort update comparison. For example,
-`9.9.0-fork` is compared numerically as `9.9.0`, so an older upstream `9.8.2`
-does not produce a false “update available” notice. The full local version
-string is still displayed unchanged.
+`9.9.0-fork` and the PEP 440 form `9.9.0+fork.1` are both compared numerically
+as `9.9.0`, so an older published `9.8.2` does not produce a false “update
+available” notice. The full local version string is still displayed unchanged.
 
 ## Debug Information
 
