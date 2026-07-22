@@ -89,6 +89,11 @@ The tool provides:
 - **Update checking**: To verify you're running the latest version
 - **Capability discovery**: To understand what features are available
 
+Fork and prerelease suffixes do not distort update comparison. For example,
+`9.9.0-fork` is compared numerically as `9.9.0`, so an older upstream `9.8.2`
+does not produce a false “update available” notice. The full local version
+string is still displayed unchanged.
+
 ## Debug Information
 
 The version tool can help diagnose common issues:

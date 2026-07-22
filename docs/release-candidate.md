@@ -7,13 +7,17 @@ deployment-specific policy.
 
 ## Scope and History
 
-The branch was rebuilt as a focused five-commit product line:
+The branch was rebuilt as a focused five-commit product line, then closed an
+independent Claude review with two product corrections and this documentation
+update:
 
 1. `fix(workflows): harden provider execution and expert gates`
 2. `fix(thinkdeep): include relevant files in expert prompts`
 3. `feat(providers): add native Anthropic Claude support`
 4. `fix(workflows): preserve stateless continuation state`
 5. `fix(providers): complete integration and usage accounting`
+6. `fix(audit): close expert gate and version regressions`
+7. `docs: record independent review closure`
 
 Unrelated editor/assistant state, local configuration, logs, transcripts, and
 changes from other projects were excluded. Commit metadata uses a public GitHub
@@ -32,8 +36,9 @@ and correct provider-specific snapshots were reviewed but not rewritten.
 ## Reconciliation With the Previous Fork
 
 The previous remote fork contained 20 commits. They were not copied one by one:
-product behavior was consolidated into the five focused commits above, while
-workspace-specific and formatting-only history was removed.
+product behavior was consolidated into the focused commits above, while
+workspace-specific and formatting-only history was removed. The final two
+commits are post-rebuild review closure, not recovered historical WIP.
 
 | Previous fork work | Disposition in this branch |
 |--------------------|----------------------------|
@@ -171,6 +176,24 @@ apparently hung workflows.
 Why: tests must exercise the same persistent MCP lifecycle as real clients and
 fail for semantic regressions rather than prompt-only differences.
 
+## Independent Claude Review Closure
+
+A separate Claude Code Opus 4.8 session reviewed the complete candidate
+directly from the repository, without calling PAL. It made no edits or remote
+publication. Its findings were independently reproduced and dispositioned:
+
+| Finding | Disposition |
+|---------|-------------|
+| Expert timeout/error could still become `PASS` | **Confirmed and fixed.** The production sequence `handle_work_completion → _extract_gate_verdict` now carries a separate per-call incomplete marker for timeout, error, empty response and paused states. End-to-end tests cover the real sequence rather than injecting unreachable state. |
+| Adaptive thinking request shape was unverified | **Refuted as a code defect.** Current Anthropic documentation specifies `thinking={"type":"adaptive"}` with `output_config={"effort":...}`; installed SDK 0.117.0 exposes both typed parameters and accepted effort levels. A credentialed live call remains an optional deployment smoke test, not an unresolved request-schema question. |
+| Arbitrary model JSON `status` could cause false `DISPUTE` | **Confirmed and fixed.** Only PAL's explicit internal incomplete-status allowlist is treated as workflow control state. |
+| Per-call `expert_timeout_s=0` differs from environment `0` | **Accepted contract.** The public request schema requires `ge=1`; zero/negative is reserved for the operator-wide environment switch that disables the deadline. Invalid raw arguments fall back safely. |
+| JSONL append has no cross-process lock | **Accepted low risk.** Each event is one compact `os.write` on an `O_APPEND` descriptor and contains counters only. The supported gateway deployment owns one PAL process. Cross-process transactional logging is not promised by this opt-in telemetry sink. |
+| Fork version displayed a false update notice | **Confirmed and fixed.** Numeric parsing now accepts a suffix after the patch component and has direct regression coverage. |
+
+The authoritative Anthropic reference for effort/adaptive thinking is
+[Effort](https://platform.claude.com/docs/en/build-with-claude/effort).
+
 ## Security and Publication Hygiene
 
 - Real credentials belong only in a gitignored `.env`, process environment,
@@ -186,21 +209,24 @@ fail for semantic regressions rather than prompt-only differences.
 
 ## Verification Record
 
-The complete post-documentation verification on 2026-07-21 produced:
+The complete post-review verification on 2026-07-22 produced:
 
-- `962 passed, 32 skipped, 3 warnings` from 994 collected pytest cases,
-  including six recovered cost-writer/model-call regression tests.
+- `973 passed, 32 skipped, 3 warnings` from 1,005 collected pytest cases,
+  including six recovered cost-writer/model-call tests, seven new end-to-end
+  incomplete-gate cases, and four fork-version cases.
 - Pinned quality checks matching `.pre-commit-config.yaml`: Black 25.1.0,
   Ruff 0.12.8, and isort 6.0.1 all passed without changes.
 - Zero broken local Markdown links or anchors, JSON parse errors, unbalanced
   code fences, or `git diff --check` errors.
 - A live MCP `listmodels` smoke test confirming Anthropic registration.
 - Zero real credential, private-key, JWT, private-identity, local-workspace, or
-  unrelated-project matches in the complete five-commit history and candidate
-  worktree. Deliberate fake-key sanitizer fixtures and generic path fixtures
-  were reviewed separately.
-- One worktree, one local branch, five commits ahead of upstream, and one public
-  GitHub noreply author/committer identity across the branch.
+  unrelated-project matches in the complete candidate history and worktree
+  before the review-closure commits; the closure diff was separately scanned
+  with zero secret-pattern matches. Deliberate fake-key sanitizer fixtures and
+  generic path fixtures were reviewed separately.
+- One worktree, one local branch, seven commits ahead of upstream after review
+  closure, and one public GitHub noreply author/committer identity across the
+  branch.
 
 The skipped cases are optional provider/cassette/CLI/platform paths. The three
 warnings are two Python 3.14 asyncio deprecations and one Google SDK runtime
@@ -214,9 +240,9 @@ deprecation, not test failures.
 - [x] Pinned Black, Ruff, and isort checks pass on all files.
 - [x] Complete history and tracked content pass credential/identity leak audit.
 - [x] Commit authorship and branch topology are rechecked.
-- [ ] A sanitized PAL/Claude review is completed after explicit approval to
-      send the diff to Anthropic.
-- [ ] The final diff is reviewed manually.
+- [x] An independent Claude Code Opus review was completed in a separate local
+      session without PAL; its blocking finding was reproduced and fixed.
+- [x] The final review-closure diff is reviewed manually.
 - [ ] Push occurs only after an explicit publication decision.
 
 ## Deliberate Non-Changes
