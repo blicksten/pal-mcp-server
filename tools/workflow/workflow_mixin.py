@@ -745,6 +745,8 @@ class BaseWorkflowMixin(ABC):
             # during this call's completion before the gate parses them.
             self.expert_analysis = None
             self._expert_usage = {}
+            self._expert_incomplete_status = ""
+            self._expert_incomplete_error = ""
 
             # Validate request using tool-specific model
             request = self.get_workflow_request_model()(**arguments)
@@ -1744,7 +1746,9 @@ class BaseWorkflowMixin(ABC):
             # Backward compatibility for callers/tests that persist PAL's known
             # failure status directly. An arbitrary status authored by the model
             # (for example "ok") is analysis content, not workflow control state.
-            if _status in _EXPERT_INCOMPLETE_STATUSES:
+            # Model JSON always carries raw_analysis after provider parsing; a
+            # colliding status inside a real analysis is content, not control.
+            if _status in _EXPERT_INCOMPLETE_STATUSES and not str(_ea.get("raw_analysis", "") or "").strip():
                 expert_incomplete_status = _status
 
         # Verdict precedence (2026-06-15 hollow-gate fix; 2026-07-11 timeout fix):
@@ -2006,7 +2010,11 @@ class BaseWorkflowMixin(ABC):
                     response_data["next_steps"] = expert_analysis.get(
                         "next_steps", "Continue based on expert analysis."
                     )
-            elif isinstance(expert_analysis, dict) and expert_analysis.get("status") == "analysis_error":
+            elif (
+                isinstance(expert_analysis, dict)
+                and expert_analysis.get("status") == "analysis_error"
+                and not str(expert_analysis.get("raw_analysis", "") or "").strip()
+            ):
                 # Expert analysis failed - promote error status
                 self._expert_incomplete_status = "analysis_error"
                 self._expert_incomplete_error = str(expert_analysis.get("error", "") or "")
@@ -2026,7 +2034,12 @@ class BaseWorkflowMixin(ABC):
                 expert_status = (
                     str(expert_analysis.get("status", "") or "").strip() if isinstance(expert_analysis, dict) else ""
                 )
-                if expert_status in _EXPERT_INCOMPLETE_STATUSES:
+                # Internal timeout/error payloads have no analysis body. JSON
+                # produced by the expert gets raw_analysis before it is returned.
+                # Do not reinterpret a model-authored status that happens to
+                # match an internal value when a real analysis is present.
+                has_raw_analysis = bool(str(expert_analysis.get("raw_analysis", "") or "").strip())
+                if expert_status in _EXPERT_INCOMPLETE_STATUSES and not has_raw_analysis:
                     self._expert_incomplete_status = expert_status
                     self._expert_incomplete_error = str(expert_analysis.get("error", "") or "")
                 else:

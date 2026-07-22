@@ -26,6 +26,10 @@
   completion path as explicit control state and can never become a hollow
   `PASS`. Model-authored JSON `status` values are no longer mistaken for PAL
   workflow control state.
+- Hardened the expert-status contract after independent post-fix review:
+  internal status literals are regression-checked against the fail-closed
+  allowlist, per-run incomplete markers are reset together, and a complete
+  model response cannot become control state through a status-name collision.
 - Version checks now compare numeric SemVer components when the local build has
   a suffix such as `9.9.0-fork`, avoiding a false update notice against an
   older upstream release.

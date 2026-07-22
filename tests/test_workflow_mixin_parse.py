@@ -20,7 +20,10 @@ These tests exercise both the parser primitive and the integration into
 
 from __future__ import annotations
 
+import ast
+import inspect
 import logging
+import textwrap
 from unittest.mock import MagicMock
 
 import pytest
@@ -28,6 +31,7 @@ import pytest
 from tools.workflow.workflow_mixin import (
     _DEFAULT_EXPERT_ANALYSIS_TIMEOUT,
     _DIRECT_EXPERT_ANALYSIS_TIMEOUT,
+    _EXPERT_INCOMPLETE_STATUSES,
     BaseWorkflowMixin,
     _get_expert_analysis_timeout,
     _normalize_expert_usage,
@@ -576,6 +580,40 @@ def test_model_authored_unknown_status_is_not_workflow_control_state() -> None:
 
     assert result["gate_verdict"] == "PASS"
     assert getattr(host, "_expert_incomplete_status", "") == ""
+
+
+@pytest.mark.parametrize("status", ["analysis_timeout", "analysis_error", "empty_response"])
+def test_model_authored_internal_status_with_analysis_is_content(status: str) -> None:
+    """A real model response must not become control state through a string collision."""
+    expert = {"status": status, "raw_analysis": "GATE_VERDICT: CLEAN"}
+    host = _CompletionHost(expert)
+    asyncio.run(host.handle_work_completion({}, MagicMock(), {}))
+
+    result = host._extract_gate_verdict()  # noqa: SLF001
+
+    assert result["gate_verdict"] == "PASS"
+    assert getattr(host, "_expert_incomplete_status", "") == ""
+
+
+def test_internal_expert_status_literals_are_registered() -> None:
+    """Every literal status emitted internally must be complete or fail closed."""
+    source = textwrap.dedent(inspect.getsource(BaseWorkflowMixin._call_expert_analysis))  # noqa: SLF001
+    tree = ast.parse(source)
+    emitted_statuses: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Dict):
+            continue
+        for key, value in zip(node.keys, node.values):
+            if (
+                isinstance(key, ast.Constant)
+                and key.value == "status"
+                and isinstance(value, ast.Constant)
+                and isinstance(value.value, str)
+            ):
+                emitted_statuses.add(value.value)
+
+    assert {"analysis_complete", "analysis_timeout", "analysis_error", "empty_response"} <= emitted_statuses
+    assert emitted_statuses - {"analysis_complete"} <= _EXPERT_INCOMPLETE_STATUSES
 
 
 def test_persistence_end_to_end_completion_then_gate_yields_findings(monkeypatch) -> None:

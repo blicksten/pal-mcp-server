@@ -194,6 +194,25 @@ publication. Its findings were independently reproduced and dispositioned:
 The authoritative Anthropic reference for effort/adaptive thinking is
 [Effort](https://platform.claude.com/docs/en/build-with-claude/effort).
 
+### Post-Fix Independent Validation
+
+A second read-only Claude Code Opus 4.8 session reviewed commits `26b92b9`
+and `a98eab8` directly from the clean repository. It returned **PASS**, found
+no blocking regression, reran 70 targeted cases and the complete 1,005-case
+suite, and confirmed that the worktree remained unchanged.
+
+Its only LOW observation was a future-maintenance risk: a newly introduced
+literal failure status could be omitted from the explicit fail-closed set.
+That observation was closed before publication rather than deferred:
+
+- a source-contract regression test now requires every literal status emitted
+  by `_call_expert_analysis` to be either successful or registered fail-closed;
+- complete model JSON carrying `raw_analysis` remains analysis content even if
+  its `status` string collides with an internal timeout/error name;
+- all expert incomplete markers are reset at the start of every workflow run.
+
+The follow-up changed no provider, routing, credential, or publication logic.
+
 ## Security and Publication Hygiene
 
 - Real credentials belong only in a gitignored `.env`, process environment,
@@ -211,9 +230,10 @@ The authoritative Anthropic reference for effort/adaptive thinking is
 
 The complete post-review verification on 2026-07-22 produced:
 
-- `973 passed, 32 skipped, 3 warnings` from 1,005 collected pytest cases,
+- `977 passed, 32 skipped, 3 warnings` from 1,009 collected pytest cases,
   including six recovered cost-writer/model-call tests, seven new end-to-end
-  incomplete-gate cases, and four fork-version cases.
+  incomplete-gate cases, four fork-version cases, and four post-review
+  status-contract cases.
 - Pinned quality checks matching `.pre-commit-config.yaml`: Black 25.1.0,
   Ruff 0.12.8, and isort 6.0.1 all passed without changes.
 - Zero broken local Markdown links or anchors, JSON parse errors, unbalanced
@@ -224,7 +244,7 @@ The complete post-review verification on 2026-07-22 produced:
   before the review-closure commits; the closure diff was separately scanned
   with zero secret-pattern matches. Deliberate fake-key sanitizer fixtures and
   generic path fixtures were reviewed separately.
-- One worktree, one local branch, seven commits ahead of upstream after review
+- One worktree, one local branch, eight commits ahead of upstream after review
   closure, and one public GitHub noreply author/committer identity across the
   branch.
 
@@ -242,6 +262,8 @@ deprecation, not test failures.
 - [x] Commit authorship and branch topology are rechecked.
 - [x] An independent Claude Code Opus review was completed in a separate local
       session without PAL; its blocking finding was reproduced and fixed.
+- [x] A second read-only Opus review returned PASS; its sole LOW maintenance
+      observation was closed with regression coverage and defensive resets.
 - [x] The final review-closure diff is reviewed manually.
 - [ ] Push occurs only after an explicit publication decision.
 
