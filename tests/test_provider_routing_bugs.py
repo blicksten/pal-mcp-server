@@ -389,7 +389,14 @@ class TestProviderMetadataBug:
         mock_provider.get_provider_type.return_value = ProviderType.OPENROUTER
 
         # Create model_info like the execute method does
-        model_info = {"provider": mock_provider, "model_name": "test-model", "model_response": Mock()}
+        model_response = Mock()
+        model_response.metadata = {"model": "test-model-2026-07-25"}
+        model_response.model_name = "test-model"
+        model_info = {
+            "provider": mock_provider,
+            "model_name": "test-model",
+            "model_response": model_response,
+        }
 
         # Test _parse_response directly with a simple response
         request = MockRequest()
@@ -402,3 +409,23 @@ class TestProviderMetadataBug:
         assert result.metadata["model_used"] == "test-model", "model_used should be correct"
         assert "provider_used" in result.metadata, "Metadata should include provider_used (bug fix)"
         assert result.metadata["provider_used"] == "openrouter", "provider_used should be correct"
+        assert result.metadata["provider_model_id"] == "test-model-2026-07-25"
+
+    def test_provider_model_id_falls_back_to_model_response_name(self):
+        """Providers without a response metadata model still expose their concrete response name."""
+        tool = ChatTool()
+        mock_provider = Mock()
+        mock_provider.get_provider_type.return_value = ProviderType.ANTHROPIC
+        model_response = Mock()
+        model_response.metadata = None
+        model_response.model_name = "claude-sonnet-5-20260701"
+        model_info = {
+            "provider": mock_provider,
+            "model_name": "claude-sonnet-5",
+            "model_response": model_response,
+        }
+
+        result = tool._parse_response("Test response", MockRequest(), model_info)
+
+        assert result.metadata["model_used"] == "claude-sonnet-5"
+        assert result.metadata["provider_model_id"] == "claude-sonnet-5-20260701"

@@ -637,6 +637,17 @@ class SimpleTool(BaseTool):
                         except AttributeError:
                             # Fallback if provider doesn't have get_provider_type method
                             metadata["provider_used"] = str(provider)
+                model_response = model_info.get("model_response")
+                if model_response is not None:
+                    response_metadata = getattr(model_response, "metadata", None)
+                    provider_model_id = (
+                        response_metadata.get("model") if isinstance(response_metadata, dict) else None
+                    ) or getattr(model_response, "model_name", None)
+                    if isinstance(provider_model_id, str) and provider_model_id:
+                        # Provider-returned model identity.  This is distinct
+                        # from model_used, which is PAL's requested/resolved
+                        # selector and may be an alias.
+                        metadata["provider_model_id"] = provider_model_id
 
             return ToolOutput(
                 status="success",
@@ -733,6 +744,14 @@ class SimpleTool(BaseTool):
                         except AttributeError:
                             # Fallback if provider doesn't have get_provider_type method
                             metadata["provider_used"] = str(provider)
+                model_response = model_info.get("model_response")
+                if model_response is not None:
+                    response_metadata = getattr(model_response, "metadata", None)
+                    provider_model_id = (
+                        response_metadata.get("model") if isinstance(response_metadata, dict) else None
+                    ) or getattr(model_response, "model_name", None)
+                    if isinstance(provider_model_id, str) and provider_model_id:
+                        metadata["provider_model_id"] = provider_model_id
 
             return ToolOutput(
                 status="continuation_available",
