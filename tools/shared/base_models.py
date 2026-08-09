@@ -167,6 +167,16 @@ class ConsolidatedFindings(BaseModel):
     relevant_context: set[str] = Field(
         default_factory=set, description="All methods/functions identified during overall work"
     )
+    steps: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Chronological `step` text from each work step. Kept because the expert-analysis "
+            "prompt is built from this model alone: before this field existed, everything the "
+            "caller wrote into `step` was discarded, and an expert model asked a detailed "
+            "question in `step` answered only the short `findings` summary it could actually "
+            "see — silently, with no error."
+        ),
+    )
     findings: list[str] = Field(default_factory=list, description="Chronological findings from each work step")
     hypotheses: list[dict] = Field(default_factory=list, description="Evolution of hypotheses across steps")
     issues_found: list[dict] = Field(default_factory=list, description="All issues with severity levels")

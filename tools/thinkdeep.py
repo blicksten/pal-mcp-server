@@ -455,6 +455,14 @@ but also acknowledge strong insights and valid conclusions.
         context_parts.append(f"Steps completed: {len(consolidated_findings.findings)}")
         context_parts.append(f"Final confidence: {consolidated_findings.confidence}")
 
+        # The caller's own step text goes in FIRST. It is where a detailed question or the
+        # evidence behind it is normally written, and it used to be dropped entirely — the
+        # expert then answered the short `findings` summary and looked like it ignored the ask.
+        if consolidated_findings.steps:
+            context_parts.append("\nANALYSIS STEPS (verbatim from the caller):")
+            for step_text in consolidated_findings.steps:
+                context_parts.append(step_text)
+
         if consolidated_findings.findings:
             context_parts.append("\nKEY FINDINGS:")
             for i, finding in enumerate(consolidated_findings.findings, 1):

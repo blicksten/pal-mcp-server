@@ -319,6 +319,14 @@ class BaseWorkflowMixin(ABC):
             "=== WORK PROGRESSION ===",
         ]
 
+        # Steps first: this is what the caller actually wrote, including any question they
+        # expect answered. Omitting it made the expert answer the summary, not the question.
+        for step_text in consolidated_findings.steps:
+            context_parts.append(step_text)
+
+        if consolidated_findings.findings:
+            context_parts.append("")
+            context_parts.append("=== FINDINGS ===")
         for finding in consolidated_findings.findings:
             context_parts.append(finding)
 
@@ -2105,6 +2113,11 @@ class BaseWorkflowMixin(ABC):
         self.consolidated_findings.files_checked.update(step_data.get("files_checked", []))
         self.consolidated_findings.relevant_files.update(step_data.get("relevant_files", []))
         self.consolidated_findings.relevant_context.update(step_data.get("relevant_context", []))
+        # `step` carries the caller's actual question/analysis. It used to be dropped here, so it
+        # never reached the expert model — see ConsolidatedFindings.steps for why that matters.
+        step_text = step_data.get("step")
+        if step_text:
+            self.consolidated_findings.steps.append(f"Step {step_data['step_number']}: {step_text}")
         self.consolidated_findings.findings.append(f"Step {step_data['step_number']}: {step_data['findings']}")
         if step_data.get("hypothesis"):
             self.consolidated_findings.hypotheses.append(
