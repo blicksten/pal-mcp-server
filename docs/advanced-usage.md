@@ -222,13 +222,19 @@ for environment-level defaults and the parser compatibility switch.
 ### What Leaves Your Machine During Expert Analysis
 
 When a workflow tool reaches its expert-analysis stage it builds a prompt and sends it
-to the selected model provider. That prompt contains, verbatim:
+to the selected model provider. That prompt includes, verbatim:
 
 - the **`step` text of every step you submitted** — your question, your reasoning, and
   anything you pasted into it;
 - the **`findings` text of every step**;
-- the **full contents of every file** named in `relevant_files` / `absolute_file_paths`.
-  Directories are expanded, so a directory argument sends every matching file inside it.
+- the **contents of the files** named in `relevant_files` / `absolute_file_paths`.
+  A directory argument is expanded to the files inside it that the tool's own filtering
+  selects, so passing a directory can send considerably more than you named.
+
+That list describes what goes **into the prompt**. It is not an exhaustive inventory of
+the request: an HTTP call to any provider also carries ordinary transport data such as
+headers, your network address and timings, and a provider SDK may add fields of its own.
+Read the list as "at least this", never as "only this".
 
 Two of those have always been sent. The `step` text has not: until the fix that
 introduced `ConsolidatedFindings.steps`, it was **silently discarded**, so the expert
@@ -243,8 +249,12 @@ Practical consequences:
 
 - Treat `step` with the same care as a file you attach. Secrets, customer data, internal
   hostnames and log excerpts pasted into it will reach the provider.
-- Expert analysis runs only when a workflow reaches it. A workflow you drive with
-  `next_step_required=true` and never conclude does not send anything to an expert model.
+- Expert analysis is invoked only on the final step: the call sits behind
+  `if not request.next_step_required`, so a workflow you drive with
+  `next_step_required=true` and never conclude does not reach it. That is a statement
+  about the expert stage in the current implementation, not a guarantee that the process
+  makes no other network calls — model listing, web search and other tools have their own
+  paths.
 - The provider is whichever one serves the selected model — see
   [Configuration](configuration.md) for restricting the set of usable models and
   providers.
