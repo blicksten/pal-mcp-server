@@ -110,6 +110,13 @@ celerybeat.pid
 .venv
 env/
 venv/
+
+# `uv run` writes this the first time it touches the project, and nothing here reads
+# it: run-server.sh installs with `uv pip install -r requirements.txt` (gated on the
+# venv's own `uv_created` marker), and the MCP client launches
+# `.pal_venv/Scripts/python.exe server.py` directly. Committing a lockfile nobody
+# consumes would silently pin the whole dependency set for everyone.
+uv.lock
 ENV/
 env.bak/
 venv.bak/
