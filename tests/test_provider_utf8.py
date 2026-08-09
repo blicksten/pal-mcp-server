@@ -41,7 +41,14 @@ class TestProviderUTF8Encoding(unittest.TestCase):
         self.assertIsInstance(tokens, int)
         self.assertGreater(tokens, 0)
 
-    @pytest.mark.skip(reason="Requires real Gemini API access")
+    # OBSOLETE, not "needs a key": these patch `google.generativeai`, the legacy SDK.
+    # `providers/gemini.py` imports `from google import genai` (google-genai 1.63), and
+    # the old package is not installed at all — so the patch target cannot be resolved
+    # and the test dies in mock setup, before any provider code runs. Enabling them
+    # means rewriting both against the current SDK, not supplying credentials.
+    @pytest.mark.skip(
+        reason="Targets the removed google.generativeai SDK; rewrite against providers.gemini (google-genai)"
+    )
     @patch("google.generativeai.GenerativeModel")
     def test_gemini_provider_utf8_request(self, mock_model_class):
         """Test that the Gemini provider handles UTF-8 correctly."""
@@ -81,8 +88,12 @@ class TestProviderUTF8Encoding(unittest.TestCase):
         request_content = str(parts)
         self.assertIn("développement", request_content)
 
-    @pytest.mark.skip(reason="Requires real OpenAI API access")
-    @patch("openai.OpenAI")
+    # Patch the symbol the provider actually calls. `providers/openai_compatible.py`
+    # does `from openai import OpenAI` at import time and constructs the client from
+    # its own module namespace, so patching `openai.OpenAI` misses it entirely — the
+    # real client was built and these tests reached api.openai.com, returning 401 on
+    # the fake key. That, not "requires real API access", is why they were disabled.
+    @patch("providers.openai_compatible.OpenAI")
     def test_openai_provider_utf8_logging(self, mock_openai_class):
         """Test that the OpenAI provider logs UTF-8 correctly."""
         # Mock OpenAI response
@@ -104,7 +115,9 @@ class TestProviderUTF8Encoding(unittest.TestCase):
         with patch("logging.info"):
             response = provider.generate_content(
                 prompt="Generate Python code to process data",
-                model_name="gpt-4",
+                # `gpt-4` is not in this provider's model registry any more, so the call
+                # failed on the allow-list before UTF-8 was ever exercised.
+                model_name="gpt-5-mini",
                 system_prompt="You are an expert Python developer.",
             )
 
@@ -113,12 +126,22 @@ class TestProviderUTF8Encoding(unittest.TestCase):
             self.assertIn("created", response.content)
             self.assertIn("✅", response.content)
 
-    @pytest.mark.skip(reason="Requires real OpenAI API access")
-    @patch("openai.OpenAI")
+    # Patch the symbol the provider actually calls. `providers/openai_compatible.py`
+    # does `from openai import OpenAI` at import time and constructs the client from
+    # its own module namespace, so patching `openai.OpenAI` misses it entirely — the
+    # real client was built and these tests reached api.openai.com, returning 401 on
+    # the fake key. That, not "requires real API access", is why they were disabled.
+    @patch("providers.openai_compatible.OpenAI")
     def test_openai_compatible_o3_pro_utf8(self, mock_openai_class):
         """Test for o3-pro with /responses endpoint and UTF-8."""
-        # Mock o3-pro response
+        # Mock o3-pro response.
+        # `_safe_extract_output_text` reads the FLAT `response.output_text` and rejects
+        # anything that is not a `str` — on a bare Mock that attribute auto-creates as a
+        # Mock, so the nested `output.content[0].text` shape below never reached the
+        # assertions. The nested shape is kept because the /responses payload really does
+        # carry it; the flat field is what the provider consumes.
         mock_response = Mock()
+        mock_response.output_text = "Analysis complete: code is well structured! 🎯"
         mock_response.output = Mock()
         mock_response.output.content = [Mock()]
         mock_response.output.content[0].type = "output_text"
@@ -137,10 +160,14 @@ class TestProviderUTF8Encoding(unittest.TestCase):
         # Test OpenAI Compatible provider with o3-pro
         provider = OpenAIModelProvider(api_key="test-key")
 
-        # Test with UTF-8 logging for o3-pro
+        # The prompt carries non-ASCII on purpose: this test exists to prove the request
+        # log does not mangle it, and the previous ASCII-only prompt could not have shown
+        # that either way.
+        utf8_prompt = "Analysez ce code Python — problèmes d'encodage 🎯"
+
         with patch("logging.info") as mock_logging:
             response = provider.generate_content(
-                prompt="Analyze this Python code for issues",
+                prompt=utf8_prompt,
                 model_name="o3-pro",
                 system_prompt="You are a code review expert.",
             )
@@ -150,10 +177,29 @@ class TestProviderUTF8Encoding(unittest.TestCase):
             self.assertIn("complete", response.content)
             self.assertIn("🎯", response.content)
 
-            # Check that logging was called with ensure_ascii=False
+            # The request IS logged, and logged with ensure_ascii=False.
+            #
+            # The previous assertion looked for the string "API request payload", which
+            # exists nowhere in this codebase, so it could never pass — and it only ever
+            # checked that SOME log line existed, never that the encoding survived. The
+            # real line is `o3-pro API request (sanitized): {json.dumps(..., ensure_ascii=False)}`
+            # (providers/openai_compatible.py), so assert on the encoding itself: the
+            # accented text and the emoji must appear literally, not as \\u escapes.
+            # Read the ARGUMENT, not repr(call): the repr escapes the apostrophe in
+            # "d'encodage", so a substring check against it fails on text that is in fact
+            # intact — a false alarm about the very thing being measured.
             mock_logging.assert_called()
-            log_calls = [call for call in mock_logging.call_args_list if "API request payload" in str(call)]
-            self.assertTrue(len(log_calls) > 0, "No API payload log found")
+            request_logs = [
+                call.args[0]
+                for call in mock_logging.call_args_list
+                if call.args and isinstance(call.args[0], str) and "o3-pro API request" in call.args[0]
+            ]
+            self.assertTrue(request_logs, "the o3-pro request was not logged at all")
+
+            logged = "\n".join(request_logs)
+            self.assertIn("problèmes d'encodage", logged, "accented text was mangled in the request log")
+            self.assertIn("🎯", logged, "the emoji was escaped or dropped in the request log")
+            self.assertNotIn("\\u00e8", logged, "ensure_ascii=False is not in effect: text was escaped")
 
     def test_provider_type_enum_utf8_safe(self):
         """Test that ProviderType enum is UTF-8 safe."""
@@ -275,7 +321,14 @@ class TestProviderUTF8Encoding(unittest.TestCase):
         parsed = json.loads(json_str)
         self.assertEqual(parsed["description"], provider_data["description"])
 
-    @pytest.mark.skip(reason="Requires real Gemini API access")
+    # OBSOLETE, not "needs a key": these patch `google.generativeai`, the legacy SDK.
+    # `providers/gemini.py` imports `from google import genai` (google-genai 1.63), and
+    # the old package is not installed at all — so the patch target cannot be resolved
+    # and the test dies in mock setup, before any provider code runs. Enabling them
+    # means rewriting both against the current SDK, not supplying credentials.
+    @pytest.mark.skip(
+        reason="Targets the removed google.generativeai SDK; rewrite against providers.gemini (google-genai)"
+    )
     @patch("google.generativeai.GenerativeModel")
     def test_gemini_provider_handles_api_encoding_error(self, mock_model_class):
         """Test that the Gemini provider handles a non-UTF-8 API response."""

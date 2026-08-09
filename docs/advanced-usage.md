@@ -219,6 +219,36 @@ returns `DISPUTE`; critical/high/medium open defects return `HALT`.
 skipped expert path. See the [Configuration Guide](configuration.md#advanced-configuration)
 for environment-level defaults and the parser compatibility switch.
 
+### What Leaves Your Machine During Expert Analysis
+
+When a workflow tool reaches its expert-analysis stage it builds a prompt and sends it
+to the selected model provider. That prompt contains, verbatim:
+
+- the **`step` text of every step you submitted** — your question, your reasoning, and
+  anything you pasted into it;
+- the **`findings` text of every step**;
+- the **full contents of every file** named in `relevant_files` / `absolute_file_paths`.
+  Directories are expanded, so a directory argument sends every matching file inside it.
+
+Two of those have always been sent. The `step` text has not: until the fix that
+introduced `ConsolidatedFindings.steps`, it was **silently discarded**, so the expert
+model answered the short `findings` summary rather than the question you actually
+asked — with no error and nothing in the response to reveal it. Restoring it makes the
+tools behave as their schemas describe (`step` is documented as "current work step
+content and findings"), and it also means **strictly more of what you write now leaves
+your machine**. If you work under data-handling constraints, that is the sentence to
+read twice.
+
+Practical consequences:
+
+- Treat `step` with the same care as a file you attach. Secrets, customer data, internal
+  hostnames and log excerpts pasted into it will reach the provider.
+- Expert analysis runs only when a workflow reaches it. A workflow you drive with
+  `next_step_required=true` and never conclude does not send anything to an expert model.
+- The provider is whichever one serves the selected model — see
+  [Configuration](configuration.md) for restricting the set of usable models and
+  providers.
+
 ### File-Processing Tools
 
 **`analyze`** - Analyze files or directories
