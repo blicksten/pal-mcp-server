@@ -236,6 +236,15 @@ the request: an HTTP call to any provider also carries ordinary transport data s
 headers, your network address and timings, and a provider SDK may add fields of its own.
 Read the list as "at least this", never as "only this".
 
+"Leaves your machine" is also not the whole story, because some of the same content
+**stays** on it, in logs. Provider paths log the outgoing request; the o3-pro path, for
+example, logs it at `INFO` after passing it through `_sanitize_for_logging`, which
+truncates each text segment to its first 100 characters and drops `api_key` /
+`authorization`. Nothing redacts secrets *inside* your text, so the opening of whatever
+you wrote is recorded as-is, and other paths log differently. Treat "sanitized" as
+"shortened", not as "safe to keep". If your logs are shipped to CI or a log collector,
+that content goes with them.
+
 Two of those have always been sent. The `step` text has not: until the fix that
 introduced `ConsolidatedFindings.steps`, it was **silently discarded**, so the expert
 model answered the short `findings` summary rather than the question you actually
