@@ -18,7 +18,12 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-    "mcp>=1.0.0",
+    # Floor raised from >=1.0.0 to the generation actually installed and run.
+    # The old floor was satisfied by every SDK release ever published, so a venv
+    # sliding back to the 1.x API would have been undetectable from the pins —
+    # which is exactly how tfs-mcp (2026-08-08) and sap-gui-control (2026-08-10)
+    # each spent days dead behind an "initialize EOF".
+    "mcp>=2.0.0",
     "google-genai>=1.19.0",
     "openai>=1.55.2",
     "anthropic>=0.116.0",
