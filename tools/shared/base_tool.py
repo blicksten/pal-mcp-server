@@ -388,7 +388,15 @@ class BaseTool(ABC):
             rank = capabilities.get_effective_capability_rank()
             ranked.append((rank, model_name, capabilities))
 
-        ranked.sort(key=lambda item: (-item[0], item[1]))
+        # Rank, then intelligence tier, then name. The tier key matters most HERE: this
+        # is the list that feeds the auto-mode "Top models" hint, and a rank-then-name
+        # sort is exactly what once ranked gpt-5.2 (tier 18) above gpt-5.6-sol (tier 20)
+        # and pushed the strongest configured model out of the five shown to callers.
+        # Fixing only ProviderBase.get_capabilities_by_rank would have left this path,
+        # the one the incident actually came through, still ordering ties by spelling.
+        from providers.shared.model_capabilities import capability_tier
+
+        ranked.sort(key=lambda item: (-item[0], -capability_tier(item[2]), item[1]))
         return ranked
 
     @staticmethod

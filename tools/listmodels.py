@@ -13,6 +13,7 @@ from mcp.types import TextContent
 
 from providers.registries.custom import CustomEndpointModelRegistry
 from providers.registries.openrouter import OpenRouterModelRegistry
+from providers.shared.model_capabilities import capability_tier
 from tools.models import ToolModelCategory, ToolOutput
 from tools.shared.base_models import ToolRequest
 from tools.shared.base_tool import BaseTool
@@ -286,7 +287,14 @@ class ListModelsTool(BaseTool):
                         output_lines.append("\n**Available Models**:")
                         for provider_name, models in sorted(providers_models.items()):
                             output_lines.append(f"\n*{provider_name.title()}:*")
-                            for rank, alias, config in sorted(models, key=lambda item: (-item[0], item[1])):
+                            # Rank, then intelligence tier, then alias — matching the
+                            # other ranked listings so equal ranks are not ordered by
+                            # spelling. capability_tier tolerates a None or duck-typed
+                            # config, which this path can produce.
+                            for rank, alias, config in sorted(
+                                models,
+                                key=lambda item: (-item[0], -capability_tier(item[2]), item[1]),
+                            ):
                                 if config:
                                     context_str = _format_context(getattr(config, "context_window", 0))
                                     suffix_parts = [f"{context_str} context"]

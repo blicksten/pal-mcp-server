@@ -295,7 +295,10 @@ class ModelProviderRegistry:
         if not allowed_models:
             return None
 
-        allowed_details: list[tuple[str, int]] = []
+        # (name, rank, intelligence tier). The tier rides along so ties in rank are
+        # broken the same way here as in the other ranked listings; without it this
+        # display would order equal-rank models by spelling.
+        allowed_details: list[tuple[str, float, int]] = []
 
         for model_name in sorted(allowed_models):
             try:
@@ -309,11 +312,13 @@ class ModelProviderRegistry:
             except (AttributeError, TypeError, ValueError):
                 rank_value = 0.0
 
-            allowed_details.append((model_name, rank_value))
+            from .shared.model_capabilities import capability_tier
+
+            allowed_details.append((model_name, rank_value, capability_tier(capabilities)))
 
         if allowed_details:
-            allowed_details.sort(key=lambda item: (-item[1], item[0]))
-            return [name for name, _ in allowed_details]
+            allowed_details.sort(key=lambda item: (-item[1], -item[2], item[0]))
+            return [name for name, _, _ in allowed_details]
 
         # Fallback: intersect the allowlist with the provider-advertised names.
         available_lookup = {name.lower(): name for name in available}

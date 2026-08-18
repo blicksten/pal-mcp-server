@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from tools.models import ToolModelCategory
 
 from .shared import ModelCapabilities, ModelResponse, ProviderType
+from .shared.model_capabilities import capability_tier
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,21 @@ class ModelProvider(ABC):
             return []
 
         items = list(model_configs.items())
-        items.sort(key=lambda item: (-item[1].get_effective_capability_rank(), item[0]))
+        # Rank first, then the human intelligence tier, then the name for stability.
+        # The middle key is not redundant: rank is clamped, so models can still tie, and
+        # a name-only tie-break decides such ties by spelling. That is how `gpt-5.2`
+        # (intelligence 18) came to be listed ahead of `gpt-5.6-sol` (intelligence 20)
+        # in the auto-mode "Top models" hint, pushing the strongest configured model out
+        # of a five-item list. `normalized_intelligence_score` is used rather than the
+        # raw field so this ordering cannot drift from the rank computation or from
+        # BaseTool._collect_ranked_capabilities.
+        items.sort(
+            key=lambda item: (
+                -item[1].get_effective_capability_rank(),
+                -capability_tier(item[1]),
+                item[0],
+            )
+        )
         self._sorted_capabilities_cache = items
         return list(items)
 
