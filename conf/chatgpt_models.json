@@ -1,0 +1,77 @@
+{
+  "_README": {
+    "description": "Models reachable with a ChatGPT plan login through the Codex CLI, used as plain single-turn models.",
+    "usage": "Enable with CHATGPT_ENABLED=true. The slug after `chatgpt/` goes to `codex exec --model`. `codex debug models` lists the slugs, context windows and efforts of your plan. Override this file with CHATGPT_MODELS_CONFIG_PATH.",
+    "field_notes": "effort_levels must go from least to most reasoning. Short aliases point to the newest model of each tier."
+  },
+  "models": [
+    {
+      "model_name": "chatgpt/gpt-6.3-astra",
+      "friendly_name": "ChatGPT (GPT-6.3 Astra)",
+      "aliases": ["chatgpt/astra"],
+      "intelligence_score": 20,
+      "description": "Most capable model of the ChatGPT plan, for complex reviews and design work",
+      "context_window": 272000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "effort_levels": ["low", "medium", "high", "xhigh", "max"],
+      "supports_streaming": false,
+      "supports_images": true,
+      "supports_temperature": false,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "temperature_constraint": "fixed"
+    },
+    {
+      "model_name": "chatgpt/gpt-6.2-sol",
+      "friendly_name": "ChatGPT (GPT-6.2 Sol)",
+      "aliases": ["chatgpt/sol"],
+      "intelligence_score": 19,
+      "description": "Fast main model of the ChatGPT plan for coding and everyday work",
+      "context_window": 500000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "effort_levels": ["low", "medium", "high", "xhigh", "max"],
+      "supports_streaming": false,
+      "supports_images": true,
+      "supports_temperature": false,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "temperature_constraint": "fixed"
+    },
+    {
+      "model_name": "chatgpt/gpt-6.1-terra",
+      "friendly_name": "ChatGPT (GPT-6.1 Terra)",
+      "aliases": ["chatgpt/terra"],
+      "intelligence_score": 18,
+      "description": "Efficient model of the ChatGPT plan",
+      "context_window": 500000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "effort_levels": ["low", "medium", "high", "xhigh", "max"],
+      "supports_streaming": false,
+      "supports_images": true,
+      "supports_temperature": false,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "temperature_constraint": "fixed"
+    },
+    {
+      "model_name": "chatgpt/gpt-6-luna",
+      "friendly_name": "ChatGPT (GPT-6 Luna)",
+      "aliases": ["chatgpt/luna"],
+      "intelligence_score": 13,
+      "description": "Fast and affordable model of the ChatGPT plan for easier tasks",
+      "context_window": 272000,
+      "max_output_tokens": 128000,
+      "supports_extended_thinking": true,
+      "effort_levels": ["low", "medium", "high", "xhigh", "max"],
+      "supports_streaming": false,
+      "supports_images": true,
+      "supports_temperature": false,
+      "max_image_size_mb": 20.0,
+      "allow_code_generation": true,
+      "temperature_constraint": "fixed"
+    }
+  ]
+}

@@ -66,6 +66,7 @@ class ModelProviderRegistry:
         ProviderType.AZURE,  # Azure-hosted OpenAI deployments
         ProviderType.XAI,  # Direct X.AI GROK access
         ProviderType.DIAL,  # DIAL unified API access
+        ProviderType.CHATGPT,  # ChatGPT-plan models via the Codex CLI
         ProviderType.CUSTOM,  # Local/self-hosted models
         ProviderType.OPENROUTER,  # Catch-all for cloud models
     ]
@@ -164,6 +165,9 @@ class ModelProviderRegistry:
                 azure_endpoint=azure_endpoint,
                 api_version=azure_version,
             )
+        elif provider_type == ProviderType.CHATGPT:
+            # The Codex CLI uses its own login, there is no key
+            provider = provider_class()
         else:
             if not api_key:
                 return None

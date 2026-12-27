@@ -312,6 +312,7 @@ class VersionTool(BaseTool):
                 ProviderType.AZURE,
                 ProviderType.XAI,
                 ProviderType.DIAL,
+                ProviderType.CHATGPT,
                 ProviderType.OPENROUTER,
                 ProviderType.CUSTOM,
             ]
@@ -322,6 +323,7 @@ class VersionTool(BaseTool):
                 "Azure OpenAI",
                 "X.AI",
                 "DIAL",
+                "ChatGPT (via Codex CLI)",
                 "OpenRouter",
                 "Custom/Local",
             ]

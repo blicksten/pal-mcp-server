@@ -78,6 +78,7 @@ class ModelCapabilities:
     supports_temperature: bool = True
     use_openai_response_api: bool = False
     default_reasoning_effort: Optional[str] = None
+    effort_levels: Optional[list[str]] = None  # Efforts the Codex CLI accepts for the model, least to most
     allow_code_generation: bool = (
         False  # Enables structured code generation in chat tool for substantial implementations
     )

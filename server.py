@@ -81,7 +81,7 @@ from tools import (  # noqa: E402
 )
 from tools.models import ToolOutput  # noqa: E402
 from tools.shared.exceptions import ToolExecutionError  # noqa: E402
-from utils.env import env_override_enabled, get_env  # noqa: E402
+from utils.env import env_override_enabled, get_env, get_env_bool  # noqa: E402
 
 # Configure logging for server operations
 # Can be controlled via LOG_LEVEL environment variable (DEBUG, INFO, WARNING, ERROR)
@@ -504,6 +504,20 @@ def configure_providers():
         has_native_apis = True
         logger.info("DIAL API key found - DIAL models available")
 
+    # Check for ChatGPT-plan models (the Codex CLI's own login, no API key)
+    chatgpt_enabled = get_env_bool("CHATGPT_ENABLED")
+    if chatgpt_enabled:
+        from providers.chatgpt import ChatGPTModelProvider, codex_login_problem
+
+        valid_providers.append("ChatGPT (Codex CLI)")
+        has_native_apis = True
+        login_problem = codex_login_problem()
+        if login_problem:
+            # Still register: the login can be fixed without a restart
+            logger.warning(f"ChatGPT model calls fail until this is fixed: {login_problem}")
+        else:
+            logger.info("Codex CLI is signed in - ChatGPT models available")
+
     # Check for OpenRouter API key
     openrouter_key = get_env("OPENROUTER_API_KEY")
     logger.debug(f"OpenRouter key check: key={'[PRESENT]' if openrouter_key else '[MISSING]'}")
@@ -563,6 +577,10 @@ def configure_providers():
             ModelProviderRegistry.register_provider(ProviderType.DIAL, DIALModelProvider)
             registered_providers.append(ProviderType.DIAL.value)
             logger.debug(f"Registered provider: {ProviderType.DIAL.value}")
+        if chatgpt_enabled:
+            ModelProviderRegistry.register_provider(ProviderType.CHATGPT, ChatGPTModelProvider)
+            registered_providers.append(ProviderType.CHATGPT.value)
+            logger.debug(f"Registered provider: {ProviderType.CHATGPT.value}")
 
     # 2. Custom provider second (for local/private models)
     if has_custom:
@@ -596,6 +614,7 @@ def configure_providers():
             "- AZURE_OPENAI_API_KEY plus AZURE_OPENAI_ENDPOINT for Azure OpenAI\n"
             "- XAI_API_KEY for X.AI GROK models\n"
             "- DIAL_API_KEY for DIAL models\n"
+            "- CHATGPT_ENABLED=true for ChatGPT-plan models through the Codex CLI\n"
             "- OPENROUTER_API_KEY for OpenRouter (multiple models)\n"
             "- CUSTOM_API_URL for local models (Ollama, vLLM, etc.)"
         )
