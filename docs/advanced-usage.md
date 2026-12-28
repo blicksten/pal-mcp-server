@@ -46,7 +46,6 @@ Regardless of your default configuration, you can specify models per request:
 | **`gpt-5.6`** (GPT-5.6 Sol) | OpenAI | 1.05M tokens | Frontier reasoning and coding | Complex reviews, architecture, demanding agentic work |
 | **`terra`** (GPT-5.6 Terra) | OpenAI | 1.05M tokens | Balanced intelligence, latency, and cost | General agentic and coding workflows |
 | **`luna`** (GPT-5.6 Luna) | OpenAI | 1.05M tokens | Efficient current-generation reasoning | Fast, high-volume workloads |
-| **`gpt5.2`** (GPT-5.2) | OpenAI | 400K tokens | Prior-generation reasoning with configurable effort | Compatibility and pinned GPT-5.2 workflows |
 | **`gpt5.1-codex`** (GPT-5.1 Codex) | OpenAI | 400K tokens | Agentic coding specialization (Responses API) | Advanced coding tasks, structured code generation |
 | **`gpt5.1-codex-mini`** (GPT-5.1 Codex mini) | OpenAI | 400K tokens | Cost-efficient Codex variant with streaming | Balanced coding tasks, cost-conscious development |
 | **`gpt5`** (GPT-5) | OpenAI | 400K tokens | Advanced model with reasoning support | Complex problems requiring advanced reasoning |
@@ -77,7 +76,6 @@ cloud models (expensive/powerful) AND local models (free/private) in the same co
   - **GPT-5.6 Terra**: Balanced capability and cost
   - **GPT-5.6 Luna**: Efficient high-volume tier
 - **Earlier GPT-5 models**: Retained for compatibility and explicit deployment allowlists
-  - **GPT-5.2**: Configurable reasoning effort and vision
   - **GPT-5.1 Codex**: Agentic coding specialization (Responses API, non-streaming)
   - **GPT-5.1 Codex mini**: Cost-efficient Codex variant with streaming support
 - **Native Claude Models**: Direct Anthropic Messages API integration

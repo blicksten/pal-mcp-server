@@ -18,9 +18,12 @@ CASSETTE_DIR = Path(__file__).parent / "openai_cassettes"
 CASSETTE_DIR.mkdir(exist_ok=True)
 
 # Mapping of OpenAI model names to their cassette files
+# The second entry named a retired model AND a cassette file that was never
+# recorded under that name (the file on disk is consensus_step1_gpt51_for.json),
+# so the parametrised case could only ever have raised on lookup. Removed with
+# the model.
 CONSENSUS_CASSETTES = {
     "gpt-5": CASSETTE_DIR / "consensus_step1_gpt5_for.json",
-    "gpt-5.2": CASSETTE_DIR / "consensus_step1_gpt52_for.json",
 }
 
 GEMINI_REPLAY_DIR = Path(__file__).parent / "gemini_cassettes"
@@ -32,12 +35,9 @@ GEMINI_REPLAY_PATH = GEMINI_REPLAY_DIR / "consensus" / "step2_gemini25_flash_aga
 @pytest.mark.integration
 @pytest.mark.asyncio
 @pytest.mark.no_mock_provider
-@pytest.mark.parametrize("openai_model", ["gpt-5", "gpt-5.2"])
+@pytest.mark.parametrize("openai_model", ["gpt-5"])
 async def test_consensus_multi_model_consultations(monkeypatch, openai_model):
-    """Exercise ConsensusTool against OpenAI model (supporting) and gemini-2.5-flash (critical).
-
-    Tests both gpt-5 and gpt-5.2 to ensure regression coverage for both model families.
-    """
+    """Exercise ConsensusTool against OpenAI model (supporting) and gemini-2.5-flash (critical)."""
 
     # Get the cassette path for this model
     consensus_cassette_path = CONSENSUS_CASSETTES[openai_model]

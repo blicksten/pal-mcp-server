@@ -97,7 +97,7 @@ class ModelProvider(ABC):
         items = list(model_configs.items())
         # Rank first, then the human intelligence tier, then the name for stability.
         # The middle key is not redundant: rank is clamped, so models can still tie, and
-        # a name-only tie-break decides such ties by spelling. That is how `gpt-5.2`
+        # a name-only tie-break decides such ties by spelling. That is how an older model
         # (intelligence 18) came to be listed ahead of `gpt-5.6-sol` (intelligence 20)
         # in the auto-mode "Top models" hint, pushing the strongest configured model out
         # of a five-item list. `normalized_intelligence_score` is used rather than the

@@ -228,7 +228,7 @@ If you encounter issues with cassette testing:
 ## On-Demand Consensus Recordings
 
 `test_consensus_integration.py` is parameterized for `gpt-5` and
-`gpt-5.2`, plus a Gemini response. The corresponding generated recordings
+`gpt-5.6-terra`, plus a Gemini response. The corresponding generated recordings
 may be absent from a clean checkout. In that case the test enters recording
 mode and skips unless real OpenAI and Gemini credentials are supplied.
 

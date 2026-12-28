@@ -36,7 +36,7 @@ class TestModelUnavailableDidYouMean:
     def test_typo_suggests_close_match(self, tool):
         """'gpt5pro' (no dash) should yield 'gpt5-pro' as a near match."""
         with (
-            self._mock_registry_models(tool, ["gpt-5.2-pro", "gpt5-pro", "gemini-2.5-flash", "gpt-5.1-codex"]),
+            self._mock_registry_models(tool, ["gpt-5.6-sol", "gpt5-pro", "gemini-2.5-flash", "gpt-5.1-codex"]),
             self._mock_format_list(tool),
             self._mock_registry_suggested(),
         ):
@@ -47,7 +47,7 @@ class TestModelUnavailableDidYouMean:
     def test_completely_unknown_no_suggestion(self, tool):
         """Garbage input like 'totally-fake-model-xyz' should yield no suggestion."""
         with (
-            self._mock_registry_models(tool, ["gpt-5.2-pro", "gemini-2.5-flash"]),
+            self._mock_registry_models(tool, ["gpt-5.6-sol", "gemini-2.5-flash"]),
             self._mock_format_list(tool),
             self._mock_registry_suggested(),
         ):

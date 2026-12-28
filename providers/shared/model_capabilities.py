@@ -121,9 +121,9 @@ class ModelCapabilities:
     # exactly 100, which erased the 20-vs-18 distinction the rubric in
     # docs/model_ranking.md exists to express. Because the sort in
     # ProviderBase.get_capabilities_by_rank falls through to the model name on equal
-    # rank, the surviving order was alphabetical — so `gpt-5.2` (intelligence 18)
-    # outranked `gpt-5.6-sol` (intelligence 20) purely because "5.2" sorts before
-    # "5.6", and the strongest available model was pushed out of the five-item
+    # rank, the surviving order was alphabetical — so an older model (intelligence 18)
+    # outranked `gpt-5.6-sol` (intelligence 20) purely because its name sorts
+    # first, and the strongest available model was pushed out of the five-item
     # "Top models" hint that auto mode shows callers.
     _MAX_RAW_CAPABILITY_BONUS = 13
     _CAPABILITY_BONUS_BAND = 3

@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 # MCP transport client deadline (~300s default; some clients allow more).
 # Without this ceiling a stuck provider call leaks an asyncio.to_thread worker
 # until httpx finally gives up. 600s leaves room for legitimate deep-reasoning
-# models (gpt-5.2-pro can take 5+ min) while still preventing unbounded hangs.
+# models (some take 5+ min) while still preventing unbounded hangs.
 # Override with EXPERT_ANALYSIS_TIMEOUT (seconds); set 0/negative to disable.
 _DEFAULT_EXPERT_ANALYSIS_TIMEOUT = 600.0
 
@@ -1733,7 +1733,7 @@ class BaseWorkflowMixin(ABC):
         # ``_expert_incomplete_status`` carries that control state independently.
         #
         # A timeout was therefore reported to the caller as a CLEAN GATE. Observed
-        # live 2026-07-11: a gpt-5.2-pro codereview of a change that DELETED A SAFETY
+        # live 2026-07-11: a codereview of a change that DELETED A SAFETY
         # DEFENCE timed out at 270s and came back "PASS: 0 finding(s), none blocking"
         # with tokens_used=0. A second gate returned PASS in 5s with an empty analysis
         # body. Both were rubber stamps on unreviewed code; a subsequent real audit of

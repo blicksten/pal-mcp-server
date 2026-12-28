@@ -533,7 +533,7 @@ def test_persistence_success_sets_self_expert_analysis() -> None:
 
 def test_persistence_analysis_timeout_does_not_set_self_expert_analysis() -> None:
     """Timeout path: a timed-out expert produced no real analysis — must NOT be persisted."""
-    expert = {"status": "analysis_timeout", "error": "expert timed out", "model_used": "gpt-5.2-pro"}
+    expert = {"status": "analysis_timeout", "error": "expert timed out", "model_used": "gpt-5.6-sol"}
     host = _CompletionHost(expert)
     asyncio.run(host.handle_work_completion({}, MagicMock(), {}))
     assert getattr(host, "expert_analysis", None) is None, "analysis_timeout must not set self.expert_analysis"
@@ -852,7 +852,7 @@ def test_t23_async_ceiling_above_direct_default() -> None:
 # ``raw_text`` resolves to "", every ``elif raw_text and ...`` branch is skipped,
 # and the ladder falls through to ``else: verdict = "PASS"``.
 #
-# Observed live 2026-07-11: a gpt-5.2-pro codereview of a change that DELETED A
+# Observed live 2026-07-11: a codereview of a change that DELETED A
 # SAFETY DEFENCE timed out at 270s and returned "PASS: 0 finding(s), none
 # blocking" with tokens_used=0. A real audit of the same change then found 4 HIGH
 # defects. A gate that cannot analyse must never certify.

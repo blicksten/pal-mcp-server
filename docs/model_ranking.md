@@ -54,8 +54,8 @@ rubric exists to express was erased at precisely the point where it matters most
 
 The consequence was not cosmetic. `ProviderBase.get_capabilities_by_rank` sorts by
 rank and then falls through to the model name, so a wall of tied 100s was ordered
-**alphabetically**: `gpt-5.2` (tier 18) was listed ahead of `gpt-5.6-sol` (tier 20)
-because "5.2" sorts before "5.6", and the strongest configured model fell outside the
+**alphabetically**: an older tier-18 model was listed ahead of `gpt-5.6-sol` (tier 20)
+because its name sorts first, and the strongest configured model fell outside the
 five-item `Top models` hint that auto mode shows callers. A caller reading that hint
 would reasonably pick the weaker model, which is what happened in practice.
 

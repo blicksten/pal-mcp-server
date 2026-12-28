@@ -331,28 +331,6 @@
       "intelligence_score": 16
     },
     {
-      "model_name": "openai/gpt-5.2-pro",
-      "aliases": [
-        "gpt5.2-pro",
-        "gpt5.2pro",
-        "gpt5pro"
-      ],
-      "context_window": 400000,
-      "max_output_tokens": 272000,
-      "supports_extended_thinking": true,
-      "supports_json_mode": true,
-      "supports_function_calling": true,
-      "supports_images": true,
-      "max_image_size_mb": 20.0,
-      "supports_temperature": false,
-      "temperature_constraint": "fixed",
-      "use_openai_response_api": true,
-      "default_reasoning_effort": "high",
-      "allow_code_generation": true,
-      "description": "GPT-5.2 Pro - Advanced reasoning model with highest quality responses (text+image input, text output only)",
-      "intelligence_score": 18
-    },
-    {
       "model_name": "openai/gpt-5-codex",
       "aliases": [
         "codex",
@@ -401,30 +379,6 @@
       "temperature_constraint": "fixed",
       "description": "GPT-5 nano (400K context, 128K output) - Fastest, cheapest version of GPT-5 for summarization and classification tasks",
       "intelligence_score": 8
-    },
-    {
-      "model_name": "openai/gpt-5.2",
-      "aliases": [
-        "gpt5.2",
-        "gpt-5.2",
-        "5.2",
-        "gpt5.1",
-        "gpt-5.1",
-        "5.1"
-      ],
-      "context_window": 400000,
-      "max_output_tokens": 128000,
-      "supports_extended_thinking": true,
-      "supports_json_mode": true,
-      "supports_function_calling": true,
-      "supports_images": true,
-      "max_image_size_mb": 20.0,
-      "supports_temperature": true,
-      "temperature_constraint": "fixed",
-      "default_reasoning_effort": "medium",
-      "allow_code_generation": true,
-      "description": "GPT-5.2 (400K context, 128K output) - Flagship reasoning model with configurable thinking effort and vision support",
-      "intelligence_score": 18
     },
     {
       "model_name": "openai/gpt-5.1-codex",

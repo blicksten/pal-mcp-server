@@ -89,7 +89,7 @@ DEFAULT_MODEL=auto  # Claude picks best model for each task (recommended)
   | Provider | Canonical Models | Notable Aliases |
   |----------|-----------------|-----------------|
   | Anthropic | `claude-fable-5`, `claude-opus-4-8`, `claude-sonnet-5`, `claude-sonnet-4-6`, `claude-haiku-4-5-20251001` | `fable`, `opus`, `sonnet`, `sonnet4.6`, `haiku` |
-  | OpenAI | `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, plus retained GPT-5/O-series compatibility entries | `gpt-5.6`, `sol`, `terra`, `luna`, `gpt5.2`, `gpt5`, `mini`, `nano`, `o3mini`, `o3pro`, `o4mini` |
+  | OpenAI | `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`, plus retained GPT-5/O-series compatibility entries | `gpt-5.6`, `sol`, `terra`, `luna`, `gpt5`, `mini`, `nano`, `o3mini`, `o3pro`, `o4mini` |
   | Gemini | `gemini-3-pro-preview`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-2.0-flash-lite` | `pro`, `gemini-pro`, `gemini-pro-2.5`, `flash`, `flash-2.0`, `flashlite` |
   | X.AI | `grok-4`, `grok-4-1-fast-reasoning` | `grok`, `grok4`, `grok-4.1`, `grok-4.1-fast` |
   | OpenRouter | See `conf/openrouter_models.json` for the continually evolving catalogue | e.g., `opus`, `sonnet`, `flash`, `pro`, `mistral` |

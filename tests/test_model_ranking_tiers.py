@@ -4,7 +4,7 @@ These lock down a real incident. `get_effective_capability_rank()` used to compu
 `intelligence_score * 5`, add a raw capability bonus of up to 13, and clamp to 100.
 Every model at tier 18 or above with a full feature set therefore landed on exactly
 100 — six shipped models tied there — and the tie was broken by model NAME. That put
-`gpt-5.2` (tier 18) above `gpt-5.6-sol` (tier 20) and pushed the strongest configured
+a tier-18 model above `gpt-5.6-sol` (tier 20) and pushed the strongest configured
 model out of the five-item "Top models" hint in every tool schema. A caller read the
 hint and picked the weaker model.
 
@@ -136,7 +136,12 @@ def test_real_openai_catalogue_leads_with_the_top_tier():
     """Exercises the real provider sort, not a reimplementation of its key.
 
     This is the incident itself, expressed as an assertion: the tier-20 frontier model
-    must lead the OpenAI list, and `gpt-5.2` must not precede `gpt-5.6-sol`.
+    must lead the OpenAI list, and a lower-tier model must not precede `gpt-5.6-sol`.
+
+    `gpt-5` is the adversarial choice now that the tier-18 model of the original
+    incident has been removed from the catalogue: it sorts BEFORE `gpt-5.6-sol`
+    alphabetically, so a name tie-break would put it first exactly as the
+    incident did.
     """
 
     from providers.openai import OpenAIModelProvider
@@ -146,7 +151,7 @@ def test_real_openai_catalogue_leads_with_the_top_tier():
     names = [name for name, _ in ranked]
 
     assert names[0] == "gpt-5.6-sol", f"expected gpt-5.6-sol first, got {names[0]}"
-    assert names.index("gpt-5.6-sol") < names.index("gpt-5.2")
+    assert names.index("gpt-5.6-sol") < names.index("gpt-5")
 
     for name, capabilities in ranked:
         assert capabilities.get_effective_capability_rank() < 100, f"{name} is pinned to the ceiling"
@@ -188,7 +193,7 @@ def test_tied_ranks_are_broken_by_tier_not_by_spelling():
     names = ModelCapabilities.collect_model_names(configs, include_aliases=False)
     assert names == ["zzz-strong-model", "aaa-weak-model"], (
         "equal-rank models were ordered by name instead of intelligence tier — this is "
-        "the exact defect that hid gpt-5.6-sol behind gpt-5.2"
+        "the exact defect that hid gpt-5.6-sol behind a lower-tier model"
     )
 
 

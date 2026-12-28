@@ -64,7 +64,6 @@ entries include:
 | `llama3` | `meta-llama/llama-3-70b` | Large open-weight text model |
 | `deepseek-r1` | `deepseek/deepseek-r1-0528` | DeepSeek reasoning model |
 | `perplexity` | `perplexity/llama-3-sonar-large-32k-online` | Search-augmented model |
-| `gpt5.2`, `gpt-5.2`, `5.2` | `openai/gpt-5.2` | Prior-generation GPT-5.2 with reasoning and vision |
 | `gpt5.1-codex`, `codex-5.1` | `openai/gpt-5.1-codex` | Agentic coding specialization (Responses API) |
 | `codex-mini`, `gpt5.1-codex-mini` | `openai/gpt-5.1-codex-mini` | Cost-efficient Codex variant with streaming |
 
@@ -84,13 +83,13 @@ Native catalogues (`conf/openai_models.json`, `conf/anthropic_models.json`,
 `conf/gemini_models.json`, `conf/xai_models.json`,
 `conf/dial_models.json`) follow the same schema. Updating those files lets you:
 
-- Expose new aliases (e.g., map `enterprise-pro` to `gpt-5.2-pro`)
+- Expose new aliases (e.g., map `enterprise-pro` to `gpt-5.6-sol`)
 - Advertise support for JSON mode or vision if the upstream provider adds it
 - Adjust token limits when providers increase context windows
 
 ### Current native OpenAI catalogue
 
-The current native OpenAI catalogue starts with the GPT-5.6 family. Earlier GPT-5.2 and Codex entries remain available for compatibility and explicit deployment allowlists:
+The current native OpenAI catalogue starts with the GPT-5.6 family. Earlier GPT-5 and Codex entries remain available for compatibility and explicit deployment allowlists:
 
 These entries were reviewed against OpenAI's
 [official model catalogue](https://developers.openai.com/api/docs/models) and
@@ -102,11 +101,10 @@ on 2026-07-21. Actual access remains account- and project-dependent.
 | `gpt-5.6-sol` | 1.05M context, 128K output, multimodal input, reasoning efforts through `max` | Frontier tier; alias `gpt-5.6`; Responses API |
 | `gpt-5.6-terra` | Same context/output envelope with balanced price and capability | Default balanced OpenAI routing target |
 | `gpt-5.6-luna` | Same context/output envelope optimized for high-volume workloads | Default fast OpenAI routing target |
-| `gpt-5.2` | 400K context, 128K output, multimodal IO, configurable reasoning effort | Streaming enabled; use for balanced agent/coding flows |
 | `gpt-5.1-codex` | Responses-only agentic coding version of GPT-5.1 | Streaming disabled; `use_openai_response_api=true`; `allow_code_generation=true` |
 | `gpt-5.1-codex-mini` | Cost-efficient Codex variant | Streaming enabled, retains 400K context and code-generation flag |
 
-These entries include role-oriented aliases (`sol`, `terra`, `luna`) and compatibility aliases (`gpt5.2`, `codex-5.1`, `codex-mini`) plus capability flags such as `supports_extended_thinking` and `allow_code_generation`. Copy the manifest if you operate custom deployment names so downstream providers inherit the same metadata.
+These entries include role-oriented aliases (`sol`, `terra`, `luna`) and compatibility aliases (`codex-5.1`, `codex-mini`) plus capability flags such as `supports_extended_thinking` and `allow_code_generation`. Copy the manifest if you operate custom deployment names so downstream providers inherit the same metadata.
 
 Because providers load the manifests on import, you can tweak capabilities without touching Python. Restart the server after editing the JSON files so changes are picked up.
 
